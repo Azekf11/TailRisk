@@ -219,3 +219,70 @@ edits to this file were made after the first results, on 2026-12-16, both wordin
 
 An audit on 2026-12-16 added tests (ES with ties, full covariance of the simulation, agreement
 between generated results and documents) and changed no result.
+
+## 9. Extensions (declared on 2026-12-16, after the main results, before being computed)
+
+The main analysis above is unchanged and stays the headline. The main results showed two gaps:
+ES was only described, and every method had clustered exceptions. The extensions below test
+those two points. They were written down and committed before any of them was run; they are
+reported apart from the main analysis, as a second step, not as if they had been planned from
+the start. Same data, same 5,012 forecast days, same levels (95 % and 99 %), 5 % significance.
+
+### 9.1 Two volatility-scaled methods
+
+Both use an exponentially weighted (EWMA) variance of the portfolio return, with the fixed
+RiskMetrics daily value lambda = 0.94 (not fitted):
+
+sigma^2(i + 1) = lambda * sigma^2(i) + (1 - lambda) * R(i)^2,
+
+started at sigma^2(0) = sample variance (n - 1) of the first 500 portfolio returns. sigma(i) is
+therefore known at the close of day i - 1. The start value uses only returns up to the origin of
+the first forecast; it affects only the first weeks of scaling.
+
+- **EWMA normal (RiskMetrics).** Mean zero: VaR = sigma(t + 1) * z, ES = sigma(t + 1) * phi(z) /
+  (1 - alpha).
+- **Filtered historical simulation (FHS).** The last W = 500 returns of the window are divided by
+  their own sigma (z(j) = R(j) / sigma(j)), multiplied by today's sigma(t + 1), and VaR and ES are
+  read from these 500 rescaled returns with the historical formulas of section 4. No random draw.
+
+### 9.2 A formal ES backtest (Du and Escanciano, 2017)
+
+For each forecast, u(t) is the forecast probability of a return at or below the realised one
+(the probability integral transform):
+
+- historical and FHS: share of the 500 window returns (rescaled for FHS) at or below the realised
+  return;
+- normal: Phi((R - m) / s); EWMA: Phi(R / sigma);
+- Monte Carlo Student t: the exact t distribution the simulation draws from (section 4), since the
+  simulated draws are not stored.
+
+With p = 1 - alpha, the cumulative violation is H(t) = (p - u(t)) / p when u(t) <= p, else 0. If
+the tail beyond the VaR is forecast correctly, H has mean p / 2 and variance p (1/3 - p/4), and:
+
+- unconditional test: U = sqrt(T) (mean(H) - p/2) / sqrt(p (1/3 - p/4)), standard normal,
+  two-sided p-value;
+- conditional test: C = T * sum over j = 1..5 of rho_j^2, chi-squared with 5 degrees of freedom,
+  where rho_j is the lag-j autocorrelation of H - p/2 (centred at p/2, divisor T - j).
+
+Limits stated in advance: the asymptotic critical values ignore estimation error in the forecasts
+(Du and Escanciano propose a correction that is not used here), and for the historical method u
+is discrete. The test checks the whole tail beyond the VaR, which is what ES depends on; it is
+not a test of the ES number alone.
+
+### 9.3 Uncertainty and regulatory reading of the exception counts
+
+- Exact 95 % Clopper-Pearson interval for every exception rate.
+- Basel traffic light, 99 % VaR only: on each day from the 250th forecast on, count the
+  exceptions of the last 250 forecasts; green 0 to 4, yellow 5 to 9, red 10 or more. Report the
+  share of days in each zone. This only borrows the zones; it is not a regulatory calculation
+  (no 10-day horizon, no capital multiplier).
+- Exceptions per calendar year at 99 %, one figure.
+
+### 9.4 Expected results, stated before running
+
+- EWMA and FHS react to a volatility jump within weeks, so their independence statistics should
+  be much lower than those of the three static methods.
+- EWMA normal keeps normal tails: it may still have too many 99 % exceptions. FHS keeps the
+  empirical tail shape and should be the closest to the nominal rates.
+- Given loss / ES ratios above 1 in the main results, the unconditional ES test should reject the
+  static methods at 99 %.
