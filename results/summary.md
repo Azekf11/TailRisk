@@ -52,3 +52,43 @@ Relative gap |Monte Carlo / closed-form Student t - 1|, over every forecast date
 | 99 % | VaR | 0.99 % | 5.01 % |
 | 99 % | ES | 1.40 % | 7.52 % |
 
+## Extensions: volatility-scaled methods and ES test
+
+Extensions declared in docs/METHOD.md section 9 after the main results, before being run. Same 5,012 forecast days, W = 500. Rate interval: exact Clopper-Pearson, assumes independent exceptions. ES test: Du and Escanciano (2017); U > 0 means tail risk understated.
+
+| Method | Level | Exceptions (expected) | Rate [95 % CI] | Kupiec | Independence | ES test U | ES test C (5 lags) |
+|---|---|---|---|---|---|---|---|
+| Historical | 95 % | 291 (250.6) | 5.81 % [5.17 %, 6.49 %] | p = 0.011 | p < 0.001 | 2.49 (p = 0.013) | 447.28 (p < 0.001) |
+| Parametric (normal) | 95 % | 271 (250.6) | 5.41 % [4.80 %, 6.07 %] | p = 0.192 | p < 0.001 | 6.05 (p < 0.001) | 446.45 (p < 0.001) |
+| Monte Carlo (Student t, 5 df) | 95 % | 298 (250.6) | 5.95 % [5.31 %, 6.64 %] | p = 0.003 | p < 0.001 | 5.24 (p < 0.001) | 474.98 (p < 0.001) |
+| EWMA normal (RiskMetrics) | 95 % | 280 (250.6) | 5.59 % [4.97 %, 6.26 %] | p = 0.061 | p = 0.383 | 5.15 (p < 0.001) | 46.05 (p < 0.001) |
+| Filtered historical (FHS) | 95 % | 263 (250.6) | 5.25 % [4.65 %, 5.90 %] | p = 0.425 | p = 0.160 | 0.15 (p = 0.877) | 36.20 (p < 0.001) |
+| Historical | 99 % | 75 (50.1) | 1.50 % [1.18 %, 1.87 %] | p = 0.001 | p < 0.001 | 2.60 (p = 0.009) | 469.49 (p < 0.001) |
+| Parametric (normal) | 99 % | 119 (50.1) | 2.37 % [1.97 %, 2.83 %] | p < 0.001 | p < 0.001 | 15.95 (p < 0.001) | 443.61 (p < 0.001) |
+| Monte Carlo (Student t, 5 df) | 99 % | 91 (50.1) | 1.82 % [1.46 %, 2.22 %] | p < 0.001 | p < 0.001 | 7.21 (p < 0.001) | 581.98 (p < 0.001) |
+| EWMA normal (RiskMetrics) | 99 % | 111 (50.1) | 2.21 % [1.83 %, 2.66 %] | p < 0.001 | p = 0.049 | 12.50 (p < 0.001) | 51.72 (p < 0.001) |
+| Filtered historical (FHS) | 99 % | 68 (50.1) | 1.36 % [1.06 %, 1.72 %] | p = 0.016 | p < 0.001 | -0.10 (p = 0.921) | 34.14 (p < 0.001) |
+
+## Extensions: Basel traffic light
+
+Basel zones of the 99 % VaR over every window of 250 consecutive forecasts (4,763 overlapping windows, descriptive only).
+
+| Method | Green (0-4) | Yellow (5-9) | Red (10+) | Most exceptions in 250 days |
+|---|---|---|---|---|
+| Historical | 68.2 % | 22.9 % | 8.9 % | 18 |
+| Parametric (normal) | 52.3 % | 22.8 % | 24.9 % | 26 |
+| Monte Carlo (Student t, 5 df) | 57.5 % | 30.3 % | 12.2 % | 23 |
+| EWMA normal (RiskMetrics) | 29.0 % | 65.3 % | 5.7 % | 14 |
+| Filtered historical (FHS) | 71.6 % | 28.4 % | 0.0 % | 8 |
+
+## Extensions: current risk
+
+Volatility-scaled methods, day after 2026-11-30.
+
+| Method | Level | VaR | ES |
+|---|---|---|---|
+| EWMA normal (RiskMetrics) | 95 % | 1.72 % | 2.16 % |
+| Filtered historical (FHS) | 95 % | 1.76 % | 2.77 % |
+| EWMA normal (RiskMetrics) | 99 % | 2.43 % | 2.79 % |
+| Filtered historical (FHS) | 99 % | 3.31 % | 4.47 % |
+

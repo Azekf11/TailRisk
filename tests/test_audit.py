@@ -70,7 +70,15 @@ def _blocks(text: str) -> dict[str, str]:
 def test_document_tables_match_generated_summary(doc: str) -> None:
     summary = (ROOT / "results" / "summary.md").read_text(encoding="utf-8")
     blocks = _blocks((ROOT / doc).read_text(encoding="utf-8"))
-    assert set(blocks) == {"current", "backtest", "sensitivity", "mccheck"}
+    assert set(blocks) == {
+        "current",
+        "backtest",
+        "sensitivity",
+        "mccheck",
+        "extension",
+        "traffic",
+        "currentext",
+    }
     for key, block in blocks.items():
         assert block.strip(), f"{doc}: block {key} is empty"
         assert block in summary, f"{doc}: block {key} differs from results/summary.md"
@@ -105,7 +113,7 @@ def test_local_links_and_figures_exist() -> None:
         targets.append(("web/index.html", (ROOT / "web" / src).resolve()))
     missing = [f"{doc} -> {t}" for doc, t in targets if not t.exists()]
     assert not missing, missing
-    assert len(list((ROOT / "results" / "figures").glob("*.png"))) == 5
+    assert len(list((ROOT / "results" / "figures").glob("*.png"))) == 7
 
 
 def test_demo_run_never_touches_market_outputs(
@@ -121,7 +129,8 @@ def test_demo_run_never_touches_market_outputs(
     monkeypatch.setattr(config, "DEMO_RESULTS_DIR", tmp_path / "demo")
     monkeypatch.setattr(config, "WEB_DATA_FILE", tmp_path / "web" / "results.json")
     monkeypatch.setattr(run_module, "Settings", functools.partial(Settings, n_sims=300))
-    monkeypatch.setattr(run_module, "synthetic_prices", lambda n_days: synthetic_prices(620))
+    # 780 prices give 279 forecasts, enough for the 250-forecast traffic light
+    monkeypatch.setattr(run_module, "synthetic_prices", lambda n_days: synthetic_prices(780))
     payload = run_module.run(demo=True)
     assert payload["synthetic"] is True
     assert not (tmp_path / "web").exists()

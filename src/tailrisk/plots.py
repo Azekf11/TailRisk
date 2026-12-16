@@ -23,6 +23,7 @@ GRID = "#e6e6e6"
 LOSS_GREY = "#b3b3b3"
 SERIES = ["#257de0", "#f47230", "#00b894", "#f2a600"]  # validated categorical slots 1-4
 METHOD_COLORS = dict(zip(METHODS, SERIES, strict=False))
+METHOD_COLORS.update({"ewma": "#6a4ce2", "fhs": "#008a17"})  # validated slots 7 and 6
 
 plt.rcParams.update(
     {
@@ -129,12 +130,21 @@ def loss_distribution(losses: pd.Series, path: Path, note: str) -> None:
     _save(fig, path, note)
 
 
-def var_backtest(forecasts: pd.DataFrame, alpha: float, path: Path, note: str) -> None:
+def var_backtest(
+    forecasts: pd.DataFrame,
+    alpha: float,
+    path: Path,
+    note: str,
+    methods: tuple[str, ...] = METHODS,
+    title: str | None = None,
+) -> None:
     """One panel per method: realised losses, VaR forecast and exceptions."""
     tag = level_tag(alpha)
-    fig, axes = plt.subplots(len(METHODS), 1, figsize=(9, 7.6), sharex=True, sharey=True)
+    fig, axes = plt.subplots(
+        len(methods), 1, figsize=(9, 2.55 * len(methods)), sharex=True, sharey=True
+    )
     loss = forecasts["loss"] * 100
-    for ax, method in zip(axes, METHODS, strict=True):
+    for ax, method in zip(np.atleast_1d(axes), methods, strict=True):
         var = forecasts[f"{method}_var_{tag}"] * 100
         hits = exceptions(forecasts, method, alpha)
         ax.plot(loss.index, loss, color=LOSS_GREY, lw=0.6, label="Realised loss")
@@ -148,11 +158,12 @@ def var_backtest(forecasts: pd.DataFrame, alpha: float, path: Path, note: str) -
             label=f"Exception ({int(hits.sum())} of {len(hits):,})",
         )
         ax.set_title(METHOD_LABELS[method], fontsize=10)
-        ax.set_ylim(bottom=0)
         ax.set_ylabel("Loss, %")
         ax.legend(loc="upper right", fontsize=8, ncols=3)
+    top = max(float(loss.max()), *(float(forecasts[f"{m}_var_{tag}"].max()) * 100 for m in methods))
+    np.atleast_1d(axes)[0].set_ylim(0, top * 1.08)  # shared y: one limit for every panel
     fig.suptitle(
-        f"Out-of-sample one-day VaR {tag} % and realised losses (gains not shown)",
+        title or f"Out-of-sample one-day VaR {tag} % and realised losses (gains not shown)",
         x=0.01,
         ha="left",
         fontweight="bold",
@@ -233,3 +244,39 @@ def exception_rates(table: pd.DataFrame, path: Path, note: str) -> None:
     fig.suptitle("Observed against expected exception rates", x=0.01, ha="left", fontweight="bold")
     fig.tight_layout()
     _save(fig, path, note)
+
+
+def exceptions_heatmap(
+    years: pd.DataFrame, methods: tuple[str, ...], path: Path, note: str
+) -> None:
+    """99 % VaR exceptions per calendar year and method, with the expected count per year."""
+    counts = years[list(methods)].T
+    days = years["forecast_days"]
+    fig, ax = plt.subplots(figsize=(11, 0.55 * len(methods) + 1.6))
+    vmax = max(int(counts.to_numpy().max()), 1)
+    ax.imshow(counts.to_numpy(), cmap="Blues", vmin=0, vmax=vmax, aspect="auto")
+    for (r, c), v in np.ndenumerate(counts.to_numpy()):
+        ax.text(
+            c,
+            r,
+            str(v),
+            ha="center",
+            va="center",
+            fontsize=8.5,
+            color="white" if v > 0.6 * vmax else INK,
+        )
+    ax.set_yticks(range(len(methods)), [METHOD_LABELS[m] for m in methods], fontsize=8.5)
+    labels = [
+        f"{y}\n({d})" if d < 240 else str(y) for y, d in zip(counts.columns, days, strict=True)
+    ]
+    ax.set_xticks(range(counts.shape[1]), labels, fontsize=8)
+    ax.grid(False)
+    ax.set_xticks(np.arange(-0.5, counts.shape[1]), minor=True)
+    ax.set_yticks(np.arange(-0.5, len(methods)), minor=True)
+    ax.grid(which="minor", color="white", linewidth=2)
+    ax.tick_params(which="minor", length=0)
+    for spine in ax.spines.values():
+        spine.set_visible(False)
+    ax.set_title("VaR 99 % exceptions per year (about 2.5 expected in a full year)", fontsize=11)
+    fig.tight_layout()
+    _save(fig, path, note + " Partial years show their number of forecast days.")

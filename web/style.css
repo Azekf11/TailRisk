@@ -82,6 +82,12 @@ h3 { margin: 0; font-size: 17px; letter-spacing: -.01em; }
 .m-historical { background: var(--m-historical); }
 .m-normal { background: var(--m-normal); }
 .m-mc_t { background: var(--m-mc_t); }
+.m-ewma { background: #6a4ce2; }
+.m-fhs { background: #008a17; }
+
+.badges { grid-area: test; display: flex; flex-wrap: wrap; gap: 6px; }
+.badges .bar-test { grid-area: auto; }
+.table-title { margin: 36px 0 4px; }
 
 /* Figures */
 .figure-main { margin: 0; background: #fff; border: 1px solid var(--rule); border-radius: var(--radius); padding: 18px; }

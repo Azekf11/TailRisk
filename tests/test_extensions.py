@@ -101,17 +101,39 @@ def test_es_conditional_test_detects_clustering() -> None:
     assert du_escanciano(u, 0.99).p_c < 1e-6
 
 
-def test_mid_rank_pit_is_nearly_unbiased_for_historical() -> None:
-    """Exchangeable window and target: mean H close to p/2 with the mid-rank PIT."""
-    rng = np.random.default_rng(4)
+def test_mid_rank_pit_is_unbiased_by_exact_enumeration() -> None:
+    """Exchangeable window and target: k (window returns <= target) is uniform on 0..W.
+    Mid-rank u = (k + 0.5) / (W + 1) gives E[H] = p/2 up to 1e-6; the plain k / W does not."""
     w = 500
-    sig = np.ones(w)
-    h_mid = []
-    for _ in range(20_000):
-        x = rng.normal(size=w + 1)
-        u = pit_values(x[:w], sig, 1.0, float(x[w]), 5.0)["historical_pit"]
-        h_mid.append(cumulative_violations([u], 0.99)[0])
-    assert np.mean(h_mid) == pytest.approx(0.005, abs=0.0006)
+    for alpha in (0.95, 0.99):
+        p = 1 - alpha
+        ks = np.arange(w + 1)
+        mid = cumulative_violations((ks + 0.5) / (w + 1), alpha).mean()
+        plain = cumulative_violations(ks / w, alpha).mean()
+        assert mid == pytest.approx(p / 2, abs=1e-6)
+        assert abs(plain - p / 2) > 10 * abs(mid - p / 2)
+
+
+def test_pit_values_by_hand() -> None:
+    window = np.array([-0.02, -0.01, 0.0, 0.01, 0.02])
+    sig = np.array([0.01, 0.01, 0.02, 0.02, 0.01])
+    u = pit_values(window, sig, 0.02, -0.015, 5.0)
+    assert u["historical_pit"] == pytest.approx((1 + 0.5) / 6)  # one window return <= -0.015
+    rescaled = 0.02 * window / sig  # [-0.04, -0.02, 0, 0.01, 0.04]
+    assert u["fhs_pit"] == pytest.approx((np.sum(rescaled <= -0.015) + 0.5) / 6)
+    assert u["ewma_pit"] == pytest.approx(stats.norm.cdf(-0.015 / 0.02))
+    m, s = window.mean(), window.std(ddof=1)
+    assert u["normal_pit"] == pytest.approx(stats.norm.cdf((-0.015 - m) / s))
+    assert u["mc_t_pit"] == pytest.approx(stats.t.cdf((-0.015 - m) / (s * np.sqrt(3 / 5)), 5))
+
+
+def test_historical_var_exceedance_is_6_in_501_for_exchangeable_losses() -> None:
+    """VaR = 6th worst of 500: a new loss beats it for 6 of its 501 equally likely ranks."""
+    window = np.arange(1.0, 501.0)  # distinct losses 1..500
+    var, _ = historical_var_es(window, 0.99)
+    assert var == 495.0
+    new_losses = np.arange(0.5, 501.0, 1.0)  # one value in each of the 501 rank gaps
+    assert np.sum(new_losses > var) == 6
 
 
 # --- intervals and traffic light ----------------------------------------------------------------
@@ -151,7 +173,7 @@ def forecasts() -> pd.DataFrame:
 
 def test_extension_columns_and_ewma_timing(forecasts: pd.DataFrame) -> None:
     returns = data.simple_returns(synthetic_prices(n_days=500))
-    port = -(returns.to_numpy() @ WEIGHTS.to_numpy())
+    port = returns.to_numpy() @ WEIGHTS.to_numpy()  # portfolio returns (not losses)
     s2 = ewma_variance(port, 0.94, float(np.var(port[:60], ddof=1)))
     i = 200
     assert forecasts.loc[returns.index[i], "ewma_sigma"] == pytest.approx(np.sqrt(s2[i]))
@@ -159,6 +181,19 @@ def test_extension_columns_and_ewma_timing(forecasts: pd.DataFrame) -> None:
     assert forecasts.loc[returns.index[i], "ewma_var_99"] == pytest.approx(np.sqrt(s2[i]) * z99)
     for m in ("historical", "normal", "mc_t", "ewma", "fhs"):
         assert forecasts[f"{m}_pit"].between(0, 1).all()
+
+
+def test_rolling_fhs_and_pit_use_the_right_slices(forecasts: pd.DataFrame) -> None:
+    returns = data.simple_returns(synthetic_prices(n_days=500))
+    port = returns.to_numpy() @ WEIGHTS.to_numpy()  # portfolio returns (not losses)
+    sig = np.sqrt(ewma_variance(port, 0.94, float(np.var(port[:60], ddof=1))))
+    for i in (60, 61, 250, len(returns) - 1):
+        row = forecasts.loc[returns.index[i]]
+        w_r, w_s = port[i - 60 : i], sig[i - 60 : i]
+        assert row["fhs_var_99"] == pytest.approx(fhs_var_es(w_r, w_s, sig[i], 0.99)[0])
+        expected = pit_values(w_r, w_s, float(sig[i]), float(port[i]), 5.0)
+        for key, value in expected.items():
+            assert row[key] == pytest.approx(value)
 
 
 def test_ewma_needs_its_start_window_before_the_first_forecast() -> None:

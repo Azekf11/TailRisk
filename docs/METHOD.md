@@ -314,3 +314,21 @@ An independent review of this section, before anything in it was computed, led t
 start of the EWMA recursion, the mid-rank PIT for the historical and FHS methods, the stated
 divisors of the autocorrelations, the explicit Student t PIT, the sign reading of U, the
 Clopper-Pearson formula and caveat, the scope paragraph and measurable predictions.
+
+### 9.6 Outcome against the predictions (written after running, 2026-12-16)
+
+Nothing in sections 9.1 to 9.5 was changed after the extensions were run.
+
+- Independence at 99 % for EWMA and FHS: **wrong**. The test still rejects (EWMA p = 0.049, FHS
+  p < 0.001). Six times a miss follows a miss (11 exceptions, the same days for both methods), on
+  the first days of sudden shocks, before the EWMA volatility has risen. Not predicted: at 95 %
+  the test does not reject them (p = 0.38 and 0.16).
+- Smallest gap to the nominal 99 % rate for FHS: **right** (1.36 %, against 1.50 % for the next
+  best method), although Kupiec still rejects (p = 0.016).
+- ES test rejects the three static methods at 99 % with U > 0: **right**, and, as stated, mostly a
+  consequence of their known exception rates.
+- Not predicted: the unconditional ES test (U) does not reject FHS at either level and rejects
+  EWMA normal at both; the conditional ES test (C) rejects all five methods at both levels.
+- Noted by the final review: the historical and FHS VaR is the 6th worst of 500 losses, so even a
+  correct model would give about 6/501 = 1.2 % exceptions at 99 % (26/501 = 5.2 % at 95 %). Kupiec
+  keeps the nominal rate, as fixed in section 5; this is reported as a caveat, not a change.
