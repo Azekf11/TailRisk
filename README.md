@@ -6,6 +6,8 @@ Each method is backtested out of sample over about twenty years of daily data (2
 2026-11-30), with the Kupiec and
 Christoffersen tests, to check whether losses exceed the VaR as often as they should.
 
+**Live demo:** <https://azekf11.github.io/TailRisk/>
+
 ![Out-of-sample 99 % VaR and realised losses for the three methods](results/figures/3_var99_backtest.png)
 
 ## Main results
@@ -158,7 +160,7 @@ redistributed here; [data/README.md](data/README.md) explains how to rebuild the
 
 ## Web demo
 
-A static page in [web/](web/) shows the figures and tables, read from `web/data/results.js` (a
+Live at <https://azekf11.github.io/TailRisk/>. A static page in [web/](web/) shows the figures and tables, read from `web/data/results.js` (a
 copy of `results.json`);
 nothing is recomputed in the browser. To view it locally, open `web/index.html`. To publish it
 with GitHub Pages: Settings → Pages → Source: GitHub Actions; the workflow
