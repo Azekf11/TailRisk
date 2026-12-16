@@ -209,4 +209,13 @@ simulation, explicit 0 * ln 0 conventions, data checks, and the hindsight note o
 
 ## Changes after results
 
-None so far.
+No estimator, data rule, window, level, seed or test was changed after the first backtest. Two
+edits to this file were made after the first results, on 2026-12-16, both wording only:
+
+- The title said "fixed before any result was computed"; it now says "fixed before the first
+  backtest", because the data were downloaded and checked before this file was final.
+- Section 7 now says where the ES description appears (the loss / ES ratio in the Markdown
+  tables, mean loss and mean ES in the CSV files); the numbers computed did not change.
+
+An audit on 2026-12-16 added tests (ES with ties, full covariance of the simulation, agreement
+between generated results and documents) and changed no result.

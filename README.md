@@ -139,7 +139,7 @@ pip install -e . --no-deps
 
 python -m tailrisk.data download       # once, explicit: Yahoo prices into data/cache/ (git-ignored)
 python -m tailrisk.data check          # dates, columns, missing values
-python -m tailrisk.run                 # every table and figure, about 2 minutes, no download
+python -m tailrisk.run                 # every table and figure, 2 to 5 minutes, no download
 
 python -m tailrisk.run --demo          # same pipeline on SYNTHETIC prices, into results-demo/
 ruff check . && ruff format --check . && mypy && pytest
