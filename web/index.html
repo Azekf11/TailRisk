@@ -3,110 +3,176 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>TailRisk: VaR and Expected Shortfall of an ETF portfolio, backtested</title>
-  <meta name="description" content="Historical, normal and Monte Carlo one-day VaR and Expected Shortfall for a fixed four-ETF portfolio, with an out-of-sample backtest and Kupiec and Christoffersen tests.">
+  <title>TailRisk · VaR and Expected Shortfall, backtested</title>
+  <meta name="description" content="Historical, normal and Monte Carlo one-day VaR and Expected Shortfall for a fixed four-ETF portfolio, backtested out of sample with the Kupiec and Christoffersen tests.">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <header class="wrap">
-    <p class="kicker">Market risk project</p>
-    <h1>TailRisk</h1>
-    <p class="lede">
-      One-day Value at Risk (VaR) and Expected Shortfall (ES) of a fixed four-ETF portfolio,
-      measured three ways: historical, normal and Monte Carlo.
-      Each method is then checked out of sample: do realised losses exceed the VaR as often as
-      the confidence level says?
-    </p>
-    <p class="meta" id="meta"></p>
+  <div class="synthetic-banner" id="synthetic-banner" hidden>
+    Synthetic data: these figures come from simulated prices, not from market data.
+  </div>
+
+  <nav class="topbar" aria-label="Project">
+    <div class="wrap topbar-inner">
+      <a class="brand" href="#top">TailRisk</a>
+      <div class="toplinks">
+        <a href="#results">Results</a>
+        <a href="#backtest">Backtest</a>
+        <a href="#method">Method</a>
+        <a class="ghost" href="https://github.com/Azekf11/TailRisk">Code ↗</a>
+      </div>
+    </div>
+  </nav>
+
+  <header class="hero" id="top">
+    <div class="wrap">
+      <p class="eyebrow">Market risk · Value at Risk · Expected Shortfall</p>
+      <h1>Do VaR models get breached as often as they promise?</h1>
+      <p class="lede">
+        A 99 % one-day VaR should be exceeded about one day in a hundred. This project measures
+        VaR and Expected Shortfall for a fixed four-ETF portfolio in three standard ways, then
+        checks each one against about twenty years of losses it had not seen.
+      </p>
+      <ul class="chips" id="chips" aria-label="Data and set-up"></ul>
+    </div>
   </header>
 
-  <main class="wrap">
-    <section aria-labelledby="h-answer">
-      <h2 id="h-answer">Short answer</h2>
-      <div class="cards" id="cards"></div>
-      <p class="note">
-        A lower p-value is stronger evidence that the exception rate is wrong. The tests use a 5 %
-        significance level fixed before the results were computed.
+  <main>
+    <section class="wrap section" id="results" aria-labelledby="h-results">
+      <p class="section-kicker">Main result</p>
+      <h2 id="h-results"><span id="headline">Results</span></h2>
+      <p class="section-intro" id="headline-sub"></p>
+      <div class="levels" id="levels"></div>
+      <p class="fine">
+        Bars: observed exceptions. Dark tick: expected count. Kupiec tests the exception rate,
+        at a 5 % significance level fixed before any result. Not rejecting a model does not
+        prove it right.
       </p>
     </section>
 
-    <section aria-labelledby="h-portfolio">
-      <h2 id="h-portfolio">Portfolio and data</h2>
-      <p id="portfolio"></p>
-      <figure>
-        <img src="../results/figures/1_growth.png" alt="Growth of one dollar in SPY, EFA, IEF, GLD and the fixed-weight portfolio, log scale.">
-        <figcaption>Funds and portfolio, adjusted prices. Context only: the project does not forecast returns.</figcaption>
-      </figure>
-      <figure>
-        <img src="../results/figures/2_loss_distribution.png" alt="Histogram of daily portfolio losses on a log scale against a normal curve; the tails are much heavier than the normal.">
-        <figcaption>Daily losses against a normal curve fitted on the full sample (descriptive, not a forecast).</figcaption>
-      </figure>
+    <section class="band" aria-labelledby="h-chart">
+      <div class="wrap section">
+        <p class="section-kicker">Out of sample</p>
+        <h2 id="h-chart">Where the 99 % VaR failed</h2>
+        <p class="section-intro">
+          Each panel shows the daily losses (grey), the VaR forecast made the evening before
+          (colour) and the days the loss went above it (black dots). The misses bunch up at the
+          start of crises, when a two-year window still remembers a calm market.
+        </p>
+        <figure class="figure-main">
+          <img src="../results/figures/3_var99_backtest.png" alt="Three panels, one per method: daily losses in grey, the 99 percent VaR forecast as a coloured line, and exceptions as black dots, clustered in 2008 and 2020." loading="lazy">
+        </figure>
+      </div>
     </section>
 
-    <section aria-labelledby="h-current">
-      <h2 id="h-current">Current one-day risk</h2>
-      <p id="current-intro"></p>
-      <div class="table-wrap"><table id="current"></table></div>
-    </section>
-
-    <section aria-labelledby="h-backtest">
-      <h2 id="h-backtest">Backtest</h2>
-      <p id="backtest-intro"></p>
-      <figure>
-        <img src="../results/figures/3_var99_backtest.png" alt="Three panels, one per method: daily losses in grey, the 99 percent VaR forecast as a line, and exceptions as black dots, clustered in 2008 and 2020.">
-        <figcaption>Out-of-sample 99 % VaR and realised losses. Black dots are exceptions.</figcaption>
-      </figure>
-      <figure>
-        <img src="../results/figures/4_cumulative_exceptions.png" alt="Cumulative exceptions per method against the expected straight line, at 95 and 99 percent; the curves jump during crises.">
-        <figcaption>Cumulative exceptions against the expected count. Jumps show clustering in crises; the independence test checks whether an exception makes one the next day more likely.</figcaption>
-      </figure>
-      <figure>
-        <img src="../results/figures/5_exception_rates.png" alt="Bar chart of observed exception rates by method at 95 and 99 percent, with the expected rate as a dashed line and Kupiec p-values.">
-        <figcaption>Observed against expected exception rates, with the Kupiec p-value.</figcaption>
-      </figure>
-      <div class="table-wrap"><table id="backtest"></table></div>
-      <details>
-        <summary>Sensitivity: 250-day window, same forecast days</summary>
+    <section class="wrap section" id="backtest" aria-labelledby="h-backtest">
+      <p class="section-kicker">Backtest</p>
+      <h2 id="h-backtest">Every method, both levels</h2>
+      <p class="section-intro" id="backtest-intro"></p>
+      <div class="grid-2">
+        <figure class="card figure-card">
+          <img src="../results/figures/4_cumulative_exceptions.png" alt="Cumulative exceptions per method against the expected straight line, at 95 and 99 percent; the curves jump during crises." loading="lazy">
+          <figcaption>Cumulative exceptions against the expected line. The jumps are the clusters the independence test detects.</figcaption>
+        </figure>
+        <figure class="card figure-card">
+          <img src="../results/figures/5_exception_rates.png" alt="Bar chart of observed exception rates by method at 95 and 99 percent, with the expected rate as a dashed line and Kupiec p-values." loading="lazy">
+          <figcaption>Observed against expected exception rates, with the Kupiec p-value.</figcaption>
+        </figure>
+      </div>
+      <div class="table-card">
+        <div class="table-wrap"><table id="backtest-table"></table></div>
+      </div>
+      <details class="more">
+        <summary>Sensitivity: 250-day window on the same days</summary>
         <div class="table-wrap"><table id="sensitivity"></table></div>
       </details>
-      <details>
-        <summary>Monte Carlo check against the closed form</summary>
+      <details class="more">
+        <summary>Monte Carlo against the exact Student t formula</summary>
         <p id="mc-intro"></p>
         <div class="table-wrap"><table id="mccheck"></table></div>
       </details>
     </section>
 
-    <section aria-labelledby="h-method">
-      <h2 id="h-method">Method in brief</h2>
-      <ul>
-        <li><strong>Losses</strong> are positive: L = −R, as a share of portfolio value.</li>
-        <li><strong>Historical</strong>: empirical quantile of the window's losses; ES is the average of the worst share of the window.</li>
-        <li><strong>Parametric</strong>: returns assumed normal with the window's mean and standard deviation.</li>
-        <li><strong>Monte Carlo</strong>: fund returns drawn from a multivariate Student t (5 degrees of freedom, fixed), with the window's means and covariance, fixed seed.</li>
-        <li><strong>Backtest</strong>: the forecast for day t+1 uses only returns up to day t. An exception is a loss above the VaR.</li>
-        <li><strong>Tests</strong>: Kupiec (is the exception rate consistent with 1 − α?), Christoffersen (does an exception raise the chance of one the next day?).</li>
-      </ul>
+    <section class="band" aria-labelledby="h-now">
+      <div class="wrap section">
+        <p class="section-kicker">Today</p>
+        <h2 id="h-now">Current one-day risk</h2>
+        <p class="section-intro" id="current-intro"></p>
+        <div class="risk-grid" id="risk-grid"></div>
+      </div>
     </section>
 
-    <section aria-labelledby="h-limits">
-      <h2 id="h-limits">Limits</h2>
-      <ul>
-        <li>No model of changing volatility (no GARCH): every method reacts slowly after a calm period ends.</li>
-        <li>ES is described on exception days, not formally backtested.</li>
+    <section class="wrap section" aria-labelledby="h-data">
+      <p class="section-kicker">Data</p>
+      <h2 id="h-data">Portfolio and losses</h2>
+      <p class="section-intro" id="portfolio"></p>
+      <div class="grid-2">
+        <figure class="card figure-card">
+          <img src="../results/figures/1_growth.png" alt="Growth of one dollar in SPY, EFA, IEF, GLD and the fixed-weight portfolio, log scale." loading="lazy">
+          <figcaption>Funds and portfolio, adjusted prices. Context only: nothing here forecasts returns.</figcaption>
+        </figure>
+        <figure class="card figure-card">
+          <img src="../results/figures/2_loss_distribution.png" alt="Histogram of daily portfolio losses on a log scale against a normal curve; the tails are much heavier than the normal." loading="lazy">
+          <figcaption>Daily losses against a normal curve fitted on the whole sample (descriptive, not a forecast).</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="band" id="method" aria-labelledby="h-method">
+      <div class="wrap section">
+        <p class="section-kicker">Method</p>
+        <h2 id="h-method">How it works</h2>
+        <div class="cards-4">
+          <article class="card">
+            <h3>Losses</h3>
+            <p>L = −R, as a share of portfolio value. VaR and ES are positive losses. Weights are fixed and rebalanced every day.</p>
+          </article>
+          <article class="card">
+            <h3>Three measures</h3>
+            <p><span class="dot m-historical"></span>Historical quantile of the window.<br>
+               <span class="dot m-normal"></span>Normal with the window's mean and volatility.<br>
+               <span class="dot m-mc_t"></span>Monte Carlo, Student t with 5 degrees of freedom, fixed seed.</p>
+          </article>
+          <article class="card">
+            <h3>No look-ahead</h3>
+            <p id="method-window">The forecast for a day uses only the returns up to the evening before. An exception is a loss strictly above the VaR.</p>
+          </article>
+          <article class="card">
+            <h3>Two tests</h3>
+            <p>Kupiec: is the exception rate consistent with 1 − α? Christoffersen: does an exception make one the next day more likely?</p>
+          </article>
+        </div>
+        <p class="fine">
+          Every choice was written down in
+          <a href="https://github.com/Azekf11/TailRisk/blob/main/docs/METHOD.md">docs/METHOD.md</a>
+          before the first backtest; later changes are listed there.
+        </p>
+      </div>
+    </section>
+
+    <section class="wrap section" aria-labelledby="h-limits">
+      <p class="section-kicker">Limits</p>
+      <h2 id="h-limits">What this does not show</h2>
+      <ul class="limits">
+        <li>No model of changing volatility (no GARCH), the likely main cause of the clustered misses.</li>
+        <li>ES is only described on exception days, not formally backtested.</li>
         <li>One portfolio, one data source, fixed weights; the fund list was picked with hindsight.</li>
-        <li>A test that does not reject does not prove a model right; the six tests of each kind are not a family-wise test.</li>
-        <li>Not investment advice, no trading strategy.</li>
+        <li>A test that does not reject does not prove a model right; the tests share the same losses.</li>
+        <li>Not investment advice, no trading strategy, no return forecast.</li>
       </ul>
     </section>
   </main>
 
-  <footer class="wrap">
-    <p>
-      Code, method and full results:
-      <a href="https://github.com/Azekf11/TailRisk">github.com/Azekf11/TailRisk</a>.
-      Every number on this page is read from <code>data/results.js</code> (a copy of <code>results.json</code>), written by
-      <code>python -m tailrisk.run</code>.
-    </p>
+  <footer class="footer">
+    <div class="wrap">
+      <p>
+        Every number on this page is read from <code>data/results.js</code>, written by
+        <code>python -m tailrisk.run</code>; the browser only lays them out and recomputes no
+        result.
+        <span id="source"></span>
+      </p>
+      <p><a href="https://github.com/Azekf11/TailRisk">github.com/Azekf11/TailRisk</a></p>
+    </div>
   </footer>
 
   <script src="data/results.js"></script>
