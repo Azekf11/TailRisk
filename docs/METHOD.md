@@ -1,0 +1,212 @@
+# Method (fixed before the first backtest)
+
+This file records every analysis choice. It was written before the first backtest was run, and
+the results are reported against it. Any later change is listed under "Changes after results" at
+the end, with its reason.
+
+## 1. Question
+
+For a fixed multi-asset ETF portfolio, how do three standard ways of measuring one-day Value at
+Risk (VaR) and Expected Shortfall (ES) compare, and do the realised losses exceed the VaR forecasts
+as often as the confidence level says they should?
+
+## 2. Data
+
+| Item | Choice |
+|---|---|
+| Source | Yahoo Finance through the `yfinance` package, no account or key |
+| Prices | Daily close adjusted for splits and distributions (`auto_adjust=True`) |
+| Tickers | SPY (US large-cap equities), EFA (developed markets outside North America), IEF (US Treasuries, 7 to 10 years), GLD (gold) |
+| Currency | USD (all four funds are US-listed) |
+| Period | Prices from 2004-12-31 to 2026-11-30 inclusive (`yfinance` call with `end="2026-12-01"`, which is exclusive), so the first return is 2005-01-03 |
+| Library | `yfinance` 1.8.0, pinned in `requirements.txt` |
+| Frequency | Daily, trading days only |
+
+Why these four: one fund each for US equities, international equities, government bonds and gold,
+all large and liquid, all listed long enough to cover 2008. GLD (launched November 2004) sets the
+start date. The weights below do not use any return data. The fund list itself was picked in 2026,
+knowing that these funds still exist and cover 2008: that is a mild hindsight and survivorship
+choice, accepted here because the project measures risk, it does not select assets.
+
+Redistribution: Yahoo's terms do not allow republishing its prices, so the prices are not in the
+repository. `python -m tailrisk.data download` must be run once, explicitly; it writes a local,
+git-ignored cache and the repository keeps a manifest (dates, row counts, SHA-256 of the cache).
+Analysis commands never download anything, and they stop if the cache does not match the manifest.
+This proves which file the committed results came from; it does not make a later download
+identical: Yahoo rescales the whole adjusted history after each new distribution, so a fresh
+download fails the checksum and can move the returns slightly. A run on changed data must be
+asked for explicitly (`--allow-changed-data`).
+
+Cleaning rules:
+
+1. Keep only dates where all four funds have a price (inner join). Missing prices are never filled.
+2. Report how many dates were dropped by rule 1. If more than 5 are dropped, stop with an error.
+3. Reject non-positive prices and duplicated dates.
+4. Compute returns only after rule 1, so a dropped date gives a two-day return to every fund at
+   once, never a mismatched one.
+5. List, without removing them, daily fund returns larger than 15 % in absolute value and runs of
+   three or more identical prices (possible stale data). They are reported in
+   `results/data_checks.md`.
+
+## 3. Returns, portfolio, losses
+
+Simple daily returns per fund: r(i,t) = P(i,t) / P(i,t-1) - 1.
+
+Portfolio weights, fixed for the whole period:
+
+| SPY | EFA | IEF | GLD |
+|---|---|---|---|
+| 40 % | 20 % | 30 % | 10 % |
+
+This is a stylised balanced portfolio (60 % equities, 30 % bonds, 10 % gold). The weights were
+chosen as round, common allocation numbers, not from any data.
+
+Rebalancing: the portfolio is rebalanced to the target weights at every close (a constant-mix
+portfolio, no costs). Then the portfolio return is exactly R(t) = sum over i of w(i) * r(i,t).
+This is the usual risk-measurement view: the risk of today's holdings over the next day.
+
+Sign convention: the loss is L(t) = -R(t), as a fraction of portfolio value. VaR and ES are
+reported as positive losses; a VaR of 0.02 means a 2 % loss of portfolio value.
+
+## 4. Risk measures
+
+Confidence levels alpha = 95 % and 99 %. Horizon: one trading day. Each measure is estimated from
+the last W daily returns, with W = 500 (about two years) in the main analysis.
+
+Definitions, for a loss distribution F: VaR(alpha) = smallest l with F(l) >= alpha, and
+ES(alpha) = average loss in the worst (1 - alpha) share of outcomes.
+
+**Historical.** Sort the n window losses, L(1) <= ... <= L(n), and let k = ceil(n * alpha).
+VaR = L(k). ES uses the discrete definition of Acerbi and Tasche (2002):
+
+ES = [ sum of L(j) for j > k + (k - n * alpha) * L(k) ] / (n * (1 - alpha)).
+
+When n * alpha is an integer (n = 500 here), this is the plain average of the n * (1 - alpha)
+largest losses: the 25 worst of 500 at 95 %, the 5 worst of 500 at 99 %.
+
+**Parametric (normal).** Portfolio returns are assumed normal, R ~ N(m, s^2), with the window's
+sample mean m and sample standard deviation s (divisor n - 1), so losses are N(-m, s^2). With
+z = Phi^-1(alpha) and phi the standard normal density:
+
+VaR = -m + s * z, ES = -m + s * phi(z) / (1 - alpha).
+
+**Monte Carlo (Student t).** Fund returns are simulated from a multivariate Student t
+distribution with nu = 5 degrees of freedom (fixed in advance, not fitted), location equal to the
+window's mean vector and covariance equal to the window's sample covariance matrix Sigma (divisor
+n - 1; scale matrix Psi = Sigma * (nu - 2) / nu). Sampler: C = Cholesky(Psi), Z ~ N(0, I),
+V ~ chi-squared(nu) independent, X = mu + C Z * sqrt(nu / V). Each simulated fund return vector is
+turned into a portfolio loss with the fixed weights. VaR and ES are then computed from the
+simulated losses with the historical formulas above.
+
+- Simulations: N = 50,000 per forecast date.
+- Seed: 20261216. The generator of the forecast for the return in position i of the full return
+  series is `numpy.random.default_rng([20261216, i])`, the same for every window length, so every
+  forecast is reproducible on its own (numpy version pinned).
+- The 95 % and 99 % figures of a date come from the same 50,000 draws.
+
+A closed form exists here and serves as a check, not a replacement: with fixed weights, the
+portfolio return under this model is a univariate t with 5 degrees of freedom, location w'mu and
+scale s * sqrt((nu - 2) / nu). So, with q = t_nu^-1(alpha) and g the t density,
+
+VaR_t = -m + s * sqrt((nu - 2) / nu) * q,
+ES_t = -m + s * sqrt((nu - 2) / nu) * g(q) * (nu + q^2) / ((nu - 1) * (1 - alpha)).
+
+The simulation is kept because it is the general tool (it would still work with options or other
+non-linear positions, where no closed form exists) and because the brief of the project is to
+compare simulation with the other two approaches. The results report, over all forecast dates,
+the largest relative gap between the simulated and the closed-form figures, which measures the
+Monte Carlo error.
+
+Why t with nu = 5: it gives fatter tails than the normal with the same mean and covariance, so the
+comparison shows what fat tails alone change. nu = 5 is a common illustrative value for daily
+returns; it is an assumption, not an estimate, and the report says so. Expected consequence,
+stated in advance: with the same mean and standard deviation, the t VaR is below the normal VaR
+at 95 % (1.561 s against 1.645 s) and above it at 99 % (2.606 s against 2.326 s). Fat tails do
+not make every figure more conservative.
+
+## 5. Backtest
+
+Rolling window, no future data:
+
+- At the close of day t, the window is the W returns ending on day t (t included).
+- The forecast is the VaR and ES for the loss of day t + 1 (close of t to close of t + 1).
+- An exception occurs when L(t + 1) > VaR(t) (strictly greater).
+- The first forecast date is the first day for which W = 500 returns exist. The secondary
+  analysis (W = 250) starts on the same date, so both are evaluated on the same days.
+
+For each method and level, report the number of forecasts T, the number of exceptions x, the
+exception rate x / T and the expected number T * (1 - alpha).
+
+**Kupiec (unconditional coverage).** With p = 1 - alpha and observed rate pi = x / T:
+
+LR_uc = -2 ln[ (1 - p)^(T - x) * p^x ] + 2 ln[ (1 - pi)^(T - x) * pi^x ],
+
+compared with a chi-squared distribution with 1 degree of freedom.
+
+**Christoffersen (independence and conditional coverage).** Count the transitions n_ij between
+consecutive days (i, j in {0 = no exception, 1 = exception}); pi_01 = n_01 / (n_00 + n_01),
+pi_11 = n_11 / (n_10 + n_11), pi_1 = (n_01 + n_11) / (n_00 + n_01 + n_10 + n_11):
+
+LR_ind = -2 ln[ (1 - pi_1)^(n_00 + n_10) * pi_1^(n_01 + n_11) ]
+         + 2 ln[ (1 - pi_01)^n_00 * pi_01^n_01 * (1 - pi_11)^n_10 * pi_11^n_11 ],
+
+chi-squared with 1 degree of freedom. The conditional coverage statistic is computed on the same
+T - 1 transitions, so that it is exactly a likelihood ratio:
+
+LR_cc = -2 ln[ (1 - p)^(n_00 + n_10) * p^(n_01 + n_11) ]
+        + 2 ln[ (1 - pi_01)^n_00 * pi_01^n_01 * (1 - pi_11)^n_10 * pi_11^n_11 ],
+
+chi-squared with 2 degrees of freedom.
+
+Conventions for every statistic: 0 * ln 0 = 0, so terms with a zero count drop out (no exception,
+only exceptions, or no exception on two consecutive days); a pi whose denominator is zero only
+multiplies zero counts; tiny negative values from rounding are set to 0. With no exception at all,
+LR_ind = 0.
+
+Significance level: 5 %, fixed in advance. The six main tests of each kind (3 methods x 2 levels)
+use the same losses and are correlated; they are reported without a multiple-testing correction
+and are not a family-wise test.
+
+**ES.** No formal ES backtest is run. As a description only, the report gives, for each method and
+level, the average realised loss on exception days, the average ES forecast on those same days and
+the average ratio loss / ES on those days. A ratio near 1 is consistent with the ES forecast; it
+is not a test, and the ratios are not comparable across methods because each method has its own
+exception days.
+
+## 6. Secondary analysis (fixed in advance)
+
+The same backtest with W = 250 (about one year, the minimum observation period of the Basel 2.5
+market-risk rules), on the same forecast dates as the main analysis, table only, no figures.
+
+## 7. Outputs
+
+- The current risk: VaR and ES for the day after the last date, from the last W returns, for each
+  method and level.
+- The backtest table: T, x, rate, expected count, LR_uc, p, LR_ind, p, LR_cc, p, and the ES
+  description (the loss / ES ratio in the Markdown tables; mean loss and mean ES are in the CSV).
+- Data checks: dropped dates, large moves, possible stale prices.
+- The Monte Carlo check against the closed form.
+- Five figures: fund and portfolio growth; full-sample loss distribution against a full-sample
+  normal fit (descriptive, in-sample, not a forecast); losses and
+  99 % VaR forecasts over time with exceptions; cumulative exceptions against the expected count;
+  exception rates by method and level.
+
+## 8. What the project does not claim
+
+- No forecast of returns, no trading strategy, no investment advice.
+- A test that does not reject does not prove a model right; with about 5,000 forecasts at 99 %,
+  roughly 50 exceptions are expected and the tests have limited power against small errors.
+- No model of time-varying volatility (GARCH), no extreme value theory: these are left out on
+  purpose to keep the comparison readable. Expected consequence, stated in advance: because all
+  three methods react slowly to a change in volatility, exceptions should cluster in crises
+  (2008, March 2020) and the independence test is likely to reject for all three.
+
+## Review before results
+
+Before any backtest was run, an independent review of this file led to: the same forecast dates
+for both windows, an exact conditional-coverage statistic, the closed-form check of the
+simulation, explicit 0 * ln 0 conventions, data checks, and the hindsight note on the fund list.
+
+## Changes after results
+
+None so far.

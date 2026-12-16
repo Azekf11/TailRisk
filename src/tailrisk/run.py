@@ -1,0 +1,290 @@
+"""Single entry point: `python -m tailrisk.run` regenerates every table and figure.
+
+It reads the local price cache checked against data/manifest.json and never downloads.
+`--demo` runs the same pipeline on small SYNTHETIC prices into results-demo/ (git-ignored).
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import time
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import pandas as pd
+from scipy import stats
+
+from tailrisk import config, data, plots
+from tailrisk.backtest import (
+    Settings,
+    current_forecast,
+    evaluate,
+    level_tag,
+    portfolio_losses,
+    rolling_forecasts,
+)
+from tailrisk.synthetic import synthetic_prices
+
+
+def pct(x: float, digits: int = 2) -> str:
+    return f"{x * 100:.{digits}f} %"
+
+
+def pval(p: float) -> str:
+    return "p < 0.001" if p < 0.001 else f"p = {p:.3f}"
+
+
+def md_table(frame: pd.DataFrame) -> str:
+    """A plain Markdown table (no extra dependency)."""
+    cols = [str(c) for c in frame.columns]
+    lines = ["| " + " | ".join(cols) + " |", "|" + "|".join("---" for _ in cols) + "|"]
+    for row in frame.itertuples(index=False):
+        lines.append("| " + " | ".join(str(v) for v in row) + " |")
+    return "\n".join(lines)
+
+
+def current_table(cur: dict[str, float], levels: tuple[float, ...]) -> pd.DataFrame:
+    rows = []
+    for alpha in levels:
+        tag = level_tag(alpha)
+        for method in config.METHODS:
+            rows.append(
+                {
+                    "Method": config.METHOD_LABELS[method],
+                    "Level": f"{tag} %",
+                    "VaR": pct(cur[f"{method}_var_{tag}"]),
+                    "ES": pct(cur[f"{method}_es_{tag}"]),
+                }
+            )
+    return pd.DataFrame(rows)
+
+
+def backtest_table(table: pd.DataFrame) -> pd.DataFrame:
+    def lr(stat: float, p: float) -> str:
+        return f"{stat:.2f} ({pval(p)})"
+
+    out = pd.DataFrame(
+        {
+            "Method": table["method"].map(config.METHOD_LABELS),
+            "Level": table["level"].map(lambda a: f"{level_tag(a)} %"),
+            "Forecasts": table["forecasts"].map(lambda n: f"{n:,}"),
+            "Exceptions": table["exceptions"],
+            "Expected": table["expected"].map(lambda e: f"{e:.1f}"),
+            "Rate": table["rate"].map(lambda r: pct(r)),
+            "Kupiec LR": [lr(s, p) for s, p in zip(table["lr_uc"], table["p_uc"], strict=True)],
+            "Independence LR": [
+                lr(s, p) for s, p in zip(table["lr_ind"], table["p_ind"], strict=True)
+            ],
+            "Cond. coverage LR": [
+                lr(s, p) for s, p in zip(table["lr_cc"], table["p_cc"], strict=True)
+            ],
+            "Loss / ES on exceptions": table["mean_loss_to_es"].map(
+                lambda v: "n/a" if np.isnan(v) else f"{v:.2f}"
+            ),
+        }
+    )
+    return out
+
+
+def mc_check(forecasts: pd.DataFrame, levels: tuple[float, ...]) -> pd.DataFrame:
+    rows = []
+    for alpha in levels:
+        tag = level_tag(alpha)
+        for measure in ("var", "es"):
+            gap = forecasts[f"mc_t_{measure}_{tag}"] / forecasts[f"t_exact_{measure}_{tag}"] - 1
+            rows.append(
+                {
+                    "Level": f"{tag} %",
+                    "Measure": "VaR" if measure == "var" else "ES",
+                    "Mean relative gap": pct(float(gap.abs().mean())),
+                    "Largest relative gap": pct(float(gap.abs().max())),
+                }
+            )
+    return pd.DataFrame(rows)
+
+
+def replace_block(path: Path, name: str, content: str) -> bool:
+    """Replace the text between <!-- name:start --> and <!-- name:end --> in a file."""
+    if not path.exists():
+        return False
+    text = path.read_text(encoding="utf-8")
+    pattern = re.compile(rf"(<!-- {name}:start -->\r?\n).*?(<!-- {name}:end -->)", re.DOTALL)
+    if not pattern.search(text):
+        return False
+    new = pattern.sub(lambda m: m.group(1) + content + "\n" + m.group(2), text)
+    path.write_text(new, encoding="utf-8")
+    return True
+
+
+def run(demo: bool = False, allow_changed: bool = False) -> dict[str, Any]:
+    t0 = time.perf_counter()
+    if demo:
+        raw = synthetic_prices(n_days=1500)
+        weights = pd.Series(list(config.WEIGHTS.values()), index=raw.columns)
+        out_dir = config.DEMO_RESULTS_DIR
+        note = "SYNTHETIC DATA (demo run), not market prices. TailRisk."
+        dropped: list[str] = []
+        prices = raw
+        changed = False
+    else:
+        cleaned = data.clean_prices(data.load_prices(allow_changed=allow_changed))
+        manifest = json.loads(config.MANIFEST_FILE.read_text(encoding="utf-8"))
+        changed = data.sha256_of(config.PRICES_FILE) != manifest.get("sha256")
+        prices, dropped = cleaned.prices, cleaned.dropped_dates
+        weights = pd.Series(config.WEIGHTS).reindex(prices.columns)
+        out_dir = config.RESULTS_DIR
+        note = (
+            f"Source: Yahoo Finance adjusted closes, {config.START_DATE} to {config.END_DATE}. "
+            "Fixed weights SPY 40 %, EFA 20 %, IEF 30 %, GLD 10 %. TailRisk."
+        )
+    fig_dir = out_dir / "figures"
+    fig_dir.mkdir(parents=True, exist_ok=True)
+    returns = data.simple_returns(prices)
+    losses = portfolio_losses(returns, weights)
+
+    main = Settings(window=config.WINDOW)
+    sens = Settings(window=config.SENSITIVITY_WINDOW)
+    print(f"Backtest W={main.window}: {len(returns) - main.window} forecasts ...", flush=True)
+    fc_main = rolling_forecasts(returns, weights, main, first_target=main.window)
+    print(f"Backtest W={sens.window} on the same days ...", flush=True)
+    fc_sens = rolling_forecasts(returns, weights, sens, first_target=main.window)
+    cur = current_forecast(returns, weights, main)
+
+    eval_main = evaluate(fc_main, config.METHODS, config.LEVELS)
+    eval_sens = evaluate(fc_sens, config.METHODS, config.LEVELS)
+    eval_main.to_csv(out_dir / "backtest_w500.csv", index=False, float_format="%.6g")
+    eval_sens.to_csv(out_dir / "backtest_w250.csv", index=False, float_format="%.6g")
+    cur_tab = current_table(cur, config.LEVELS)
+    cur_tab.to_csv(out_dir / "current_risk.csv", index=False)
+    mc_tab = mc_check(fc_main, config.LEVELS)
+    mc_tab.to_csv(out_dir / "mc_check.csv", index=False)
+    if not demo:
+        config.CACHE_DIR.mkdir(parents=True, exist_ok=True)
+        fc_main.to_csv(config.CACHE_DIR / "forecasts_w500.csv", float_format="%.8g")
+
+    first, last = fc_main.index[0], fc_main.index[-1]
+    period = f"{first:%Y-%m-%d} to {last:%Y-%m-%d}"
+    moves = data.large_moves(returns)
+    stale = data.stale_runs(prices)
+    checks = "\n\n".join(
+        [
+            f"Prices: {len(prices):,} dates, {prices.index[0]:%Y-%m-%d} to "
+            f"{prices.index[-1]:%Y-%m-%d}; returns: {len(returns):,}.",
+            "Daily portfolio losses, full sample: excess kurtosis "
+            f"{float(stats.kurtosis(losses.to_numpy())):.1f} (figure 2).",
+            f"Dates dropped for a missing price: {', '.join(dropped) if dropped else 'none'}.",
+            "Fund returns larger than 15 % in absolute value (kept):\n\n"
+            + (md_table(moves.round(4)) if len(moves) else "none"),
+            "Runs of three or more identical prices (kept):\n\n"
+            + (md_table(stale) if len(stale) else "none"),
+        ]
+    )
+    (out_dir / "data_checks.md").write_text(
+        "# Data checks\n\nGenerated by `python -m tailrisk.run`.\n\n" + checks + "\n",
+        encoding="utf-8",
+    )
+
+    blocks = {
+        "current": (
+            f"One-day VaR and ES for the day after {returns.index[-1]:%Y-%m-%d}, from the last "
+            f"{main.window} daily returns, as a share of portfolio value.\n\n" + md_table(cur_tab)
+        ),
+        "backtest": (
+            f"Window W = {main.window}; {len(fc_main):,} one-day forecasts from {period}.\n\n"
+            + md_table(backtest_table(eval_main))
+        ),
+        "sensitivity": (
+            f"Window W = {sens.window}, same {len(fc_sens):,} forecast days.\n\n"
+            + md_table(backtest_table(eval_sens).drop(columns=["Loss / ES on exceptions"]))
+        ),
+        "mccheck": (
+            "Relative gap |Monte Carlo / closed-form Student t - 1|, over every forecast date "
+            f"({config.MC_SIMULATIONS:,} draws each).\n\n" + md_table(mc_tab)
+        ),
+    }
+    summary = "# Results\n\nGenerated by `python -m tailrisk.run`. Do not edit by hand.\n\n"
+    if changed:
+        summary += (
+            "**Warning: the price cache differs from data/manifest.json "
+            "(run with --allow-changed-data).**\n\n"
+        )
+    titles = {
+        "current": "Current risk",
+        "backtest": "Backtest (main)",
+        "sensitivity": "Backtest (sensitivity)",
+        "mccheck": "Monte Carlo check",
+    }
+    for key, text in blocks.items():
+        summary += f"## {titles[key]}\n\n{text}\n\n"
+    if demo:
+        summary = summary.replace("# Results", "# Results on SYNTHETIC data (demo)", 1)
+    (out_dir / "summary.md").write_text(summary, encoding="utf-8")
+
+    plots.growth(prices, weights, fig_dir / "1_growth.png", note)
+    plots.loss_distribution(losses, fig_dir / "2_loss_distribution.png", note)
+    plots.var_backtest(fc_main, 0.99, fig_dir / "3_var99_backtest.png", note)
+    plots.cumulative_exceptions(
+        fc_main, config.LEVELS, fig_dir / "4_cumulative_exceptions.png", note
+    )
+    plots.exception_rates(eval_main, fig_dir / "5_exception_rates.png", note)
+
+    payload: dict[str, Any] = {
+        "synthetic": demo,
+        "generated_by": "python -m tailrisk.run",
+        "data": {
+            "source": config.SOURCE if not demo else "synthetic",
+            "tickers": list(prices.columns),
+            "weights": {k: float(v) for k, v in weights.items()},
+            "first_price": f"{prices.index[0]:%Y-%m-%d}",
+            "last_price": f"{prices.index[-1]:%Y-%m-%d}",
+            "returns": len(returns),
+            "data_changed_from_manifest": changed,
+        },
+        "settings": {
+            "window": main.window,
+            "sensitivity_window": sens.window,
+            "levels": list(config.LEVELS),
+            "mc_simulations": config.MC_SIMULATIONS,
+            "mc_dof": config.MC_DOF,
+            "seed": config.SEED,
+        },
+        "backtest_period": {"first": f"{first:%Y-%m-%d}", "last": f"{last:%Y-%m-%d}"},
+        "current": cur_tab.to_dict("records"),
+        "backtest": backtest_table(eval_main).to_dict("records"),
+        "sensitivity": backtest_table(eval_sens).to_dict("records"),
+        "mc_check": mc_tab.to_dict("records"),
+    }
+    if changed:
+        print("Data differ from the manifest: README, RAPPORT and the web data were not updated.")
+    elif not demo:
+        config.WEB_DATA_FILE.parent.mkdir(parents=True, exist_ok=True)
+        text = json.dumps(payload, indent=2)
+        config.WEB_DATA_FILE.write_text(text + "\n", encoding="utf-8")
+        # same data as a script, so the page also works when opened from disk (file://)
+        config.WEB_DATA_FILE.with_suffix(".js").write_text(
+            f"window.TAILRISK_RESULTS = {text};\n", encoding="utf-8"
+        )
+        for doc in (config.ROOT / "README.md", config.ROOT / "docs" / "RAPPORT.md"):
+            for key, text in blocks.items():
+                replace_block(doc, key, text)
+    print(f"Done in {time.perf_counter() - t0:.0f} s. Outputs in {out_dir}")
+    return payload
+
+
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(prog="python -m tailrisk.run")
+    parser.add_argument("--demo", action="store_true", help="run on SYNTHETIC prices")
+    parser.add_argument(
+        "--allow-changed-data",
+        action="store_true",
+        help="analyse a cache that differs from data/manifest.json",
+    )
+    args = parser.parse_args(argv)
+    run(demo=args.demo, allow_changed=args.allow_changed_data)
+
+
+if __name__ == "__main__":
+    main()
