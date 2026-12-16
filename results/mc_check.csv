@@ -1,0 +1,5 @@
+Level,Measure,Mean relative gap,Largest relative gap
+95 %,VaR,0.62 %,3.11 %
+95 %,ES,0.76 %,3.58 %
+99 %,VaR,0.99 %,5.01 %
+99 %,ES,1.40 %,7.52 %

@@ -1,0 +1,7 @@
+Method,Level,VaR,ES
+Historical,95 %,1.04 %,1.58 %
+Parametric (normal),95 %,1.12 %,1.42 %
+"Monte Carlo (Student t, 5 df)",95 %,1.08 %,1.58 %
+Historical,99 %,2.08 %,2.46 %
+Parametric (normal),99 %,1.60 %,1.84 %
+"Monte Carlo (Student t, 5 df)",99 %,1.82 %,2.50 %
