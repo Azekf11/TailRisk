@@ -147,3 +147,35 @@ def monte_carlo_var_es(
     """Monte Carlo VaR and ES for several levels from one set of simulated losses."""
     losses = simulate_portfolio_losses(asset_returns, weights, n_sims, rng, dof)
     return {alpha: historical_var_es(losses, alpha) for alpha in levels}
+
+
+# --- Extensions (docs/METHOD.md section 9) ------------------------------------------------------
+
+
+def ewma_variance(returns: ArrayLike, lam: float, init_var: float) -> FloatArray:
+    """RiskMetrics recursion. Element i is the variance forecast for day i, known at the close
+    of day i - 1: s2[0] = init_var, s2[i + 1] = lam * s2[i] + (1 - lam) * r[i]^2.
+    The result has len(returns) + 1 elements; the last one is the forecast for the next day.
+    """
+    r = _clean_1d(returns, "returns", 1)
+    if not 0.0 < lam < 1.0:
+        raise ValueError("lambda must be in (0, 1)")
+    if not init_var > 0.0:
+        raise ValueError("the starting variance must be positive")
+    s2 = np.empty(r.size + 1)
+    s2[0] = init_var
+    for i in range(r.size):
+        s2[i + 1] = lam * s2[i] + (1.0 - lam) * r[i] * r[i]
+    return s2
+
+
+def fhs_var_es(
+    window_returns: ArrayLike, window_sigmas: ArrayLike, sigma_next: float, alpha: float
+) -> tuple[float, float]:
+    """Filtered historical simulation: rescale each window return by sigma_next / its own
+    sigma, then read VaR and ES from the rescaled losses with the historical formulas."""
+    r = _clean_1d(window_returns, "window_returns", 1)
+    sig = _clean_1d(window_sigmas, "window_sigmas", r.size)
+    if sig.size != r.size or not np.all(sig > 0) or not sigma_next > 0:
+        raise ValueError("sigmas must be positive and match the returns")
+    return historical_var_es(-(sigma_next * r / sig), alpha)

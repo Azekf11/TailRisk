@@ -12,16 +12,27 @@ from dataclasses import dataclass
 
 import numpy as np
 import pandas as pd
+from scipy import stats as sps
 
 from tailrisk import config
 from tailrisk.risk import (
     check_weights,
+    ewma_variance,
+    fhs_var_es,
     historical_var_es,
     monte_carlo_var_es,
     normal_var_es,
+    normal_var_es_from_params,
     student_t_var_es_from_params,
 )
-from tailrisk.stats import Coverage, coverage
+from tailrisk.stats import (
+    Coverage,
+    clopper_pearson,
+    coverage,
+    du_escanciano,
+    traffic_light_counts,
+    traffic_light_shares,
+)
 
 
 @dataclass(frozen=True)
@@ -31,6 +42,8 @@ class Settings:
     n_sims: int = config.MC_SIMULATIONS
     dof: float = config.MC_DOF
     seed: int = config.SEED
+    ewma_lambda: float = config.EWMA_LAMBDA
+    ewma_init: int = config.EWMA_INIT
 
     def __post_init__(self) -> None:
         tags = [level_tag(a) for a in self.levels]
@@ -70,6 +83,53 @@ def forecast_one(
     return out
 
 
+def portfolio_sigmas(port_returns: np.ndarray, settings: Settings) -> np.ndarray:
+    """EWMA volatility; element i is the forecast for day i (known at the close of i - 1)."""
+    if port_returns.size < settings.ewma_init or settings.ewma_init < 2:
+        raise ValueError(f"need at least {settings.ewma_init} returns to start the EWMA")
+    init = float(np.var(port_returns[: settings.ewma_init], ddof=1))
+    sig: np.ndarray = np.sqrt(ewma_variance(port_returns, settings.ewma_lambda, init))
+    return sig
+
+
+def forecast_scaled(
+    window_port: np.ndarray, window_sig: np.ndarray, sigma_next: float, settings: Settings
+) -> dict[str, float]:
+    """Extension methods (METHOD.md section 9.1): EWMA normal and filtered historical."""
+    out: dict[str, float] = {}
+    for alpha in settings.levels:
+        tag = level_tag(alpha)
+        out[f"ewma_var_{tag}"], out[f"ewma_es_{tag}"] = normal_var_es_from_params(
+            0.0, sigma_next, alpha
+        )
+        out[f"fhs_var_{tag}"], out[f"fhs_es_{tag}"] = fhs_var_es(
+            window_port, window_sig, sigma_next, alpha
+        )
+    return out
+
+
+def pit_values(
+    window_port: np.ndarray,
+    window_sig: np.ndarray,
+    sigma_next: float,
+    realised: float,
+    dof: float,
+) -> dict[str, float]:
+    """Forecast probability of a return at or below the realised one (METHOD.md 9.2)."""
+    m, s = float(window_port.mean()), float(window_port.std(ddof=1))
+    scale = s * float(np.sqrt((dof - 2.0) / dof))
+    rescaled = sigma_next * window_port / window_sig
+    w = window_port.size
+    return {
+        # mid-rank u = (k + 0.5) / (W + 1): removes most of the upward bias of k / W on H
+        "historical_pit": (float(np.sum(window_port <= realised)) + 0.5) / (w + 1),
+        "normal_pit": float(sps.norm.cdf((realised - m) / s)),
+        "mc_t_pit": float(sps.t.cdf((realised - m) / scale, dof)),
+        "ewma_pit": float(sps.norm.cdf(realised / sigma_next)),
+        "fhs_pit": (float(np.sum(rescaled <= realised)) + 0.5) / (w + 1),
+    }
+
+
 def level_tag(alpha: float) -> str:
     """0.99 -> '99', 0.95 -> '95'."""
     return f"{round(alpha * 100):d}"
@@ -94,16 +154,24 @@ def rolling_forecasts(
         raise ValueError("the first forecast needs a full window before it")
     if n <= start:
         raise ValueError(f"need more than {start} returns, got {n}")
+    if start < settings.ewma_init:
+        raise ValueError("the EWMA start window must end before the first forecast")
     losses = portfolio_losses(asset_returns, weights)
+    port = -losses.to_numpy()
+    sig = portfolio_sigmas(port, settings)
     rows = []
     for i in range(start, n):
         window = asset_returns.iloc[i - settings.window : i]
+        wp, ws = port[i - settings.window : i], sig[i - settings.window : i]
         row: dict[str, object] = {
             "target_date": asset_returns.index[i],
             "origin_date": asset_returns.index[i - 1],
             "loss": float(losses.iloc[i]),
+            "ewma_sigma": float(sig[i]),
         }
         row.update(forecast_one(window, weights, settings, i))
+        row.update(forecast_scaled(wp, ws, float(sig[i]), settings))
+        row.update(pit_values(wp, ws, float(sig[i]), float(port[i]), settings.dof))
         rows.append(row)
     return pd.DataFrame(rows).set_index("target_date")
 
@@ -116,7 +184,13 @@ def current_forecast(
     if n < settings.window:
         raise ValueError(f"need at least {settings.window} returns, got {n}")
     window = asset_returns.iloc[n - settings.window :]
-    return forecast_one(window, weights, settings, n)
+    out = forecast_one(window, weights, settings, n)
+    port = -portfolio_losses(asset_returns, weights).to_numpy()
+    sig = portfolio_sigmas(port, settings)
+    out.update(
+        forecast_scaled(port[n - settings.window :], sig[n - settings.window : n], sig[n], settings)
+    )
+    return out
 
 
 def exceptions(forecasts: pd.DataFrame, method: str, alpha: float) -> pd.Series:
@@ -136,14 +210,31 @@ def evaluate(
             hits = exceptions(forecasts, method, alpha)
             cov: Coverage = coverage(hits.to_numpy(), alpha)
             on_hits = forecasts.loc[hits]
+            ci_low, ci_high = clopper_pearson(cov.exceptions, cov.n)
+            es_cols: dict[str, float] = {}
+            if f"{method}_pit" in forecasts.columns:
+                es = du_escanciano(
+                    forecasts[f"{method}_pit"].to_numpy(), alpha, config.ES_TEST_LAGS
+                )
+                es_cols = {
+                    "es_mean_h": es.mean_h,
+                    "es_expected_h": es.expected_h,
+                    "es_u": es.u_stat,
+                    "es_p_u": es.p_u,
+                    "es_c": es.c_stat,
+                    "es_p_c": es.p_c,
+                }
             rows.append(
                 {
+                    **es_cols,
                     "method": method,
                     "level": alpha,
                     "forecasts": cov.n,
                     "exceptions": cov.exceptions,
                     "expected": cov.expected,
                     "rate": cov.rate,
+                    "rate_ci_low": ci_low,
+                    "rate_ci_high": ci_high,
                     "lr_uc": cov.lr_uc,
                     "p_uc": cov.p_uc,
                     "lr_ind": cov.lr_ind,
@@ -165,3 +256,35 @@ def evaluate(
                 }
             )
     return pd.DataFrame(rows)
+
+
+def traffic_light(
+    forecasts: pd.DataFrame, methods: Sequence[str], window: int = config.TRAFFIC_WINDOW
+) -> pd.DataFrame:
+    """Basel zones of the 99 % VaR over rolling 250-forecast windows (METHOD.md 9.3)."""
+    rows = []
+    for method in methods:
+        counts = traffic_light_counts(exceptions(forecasts, method, 0.99).to_numpy(), window)
+        shares = traffic_light_shares(counts)
+        rows.append(
+            {
+                "method": method,
+                "days": int(counts.size),
+                "green": shares["green"],
+                "yellow": shares["yellow"],
+                "red": shares["red"],
+                "max_exceptions": int(counts.max()),
+            }
+        )
+    return pd.DataFrame(rows)
+
+
+def exceptions_by_year(
+    forecasts: pd.DataFrame, methods: Sequence[str], alpha: float
+) -> pd.DataFrame:
+    """Exception counts per calendar year (rows) and method (columns), plus forecast days."""
+    years = pd.DatetimeIndex(forecasts.index).year
+    table = pd.DataFrame({m: exceptions(forecasts, m, alpha).groupby(years).sum() for m in methods})
+    table["forecast_days"] = pd.Series(1, index=forecasts.index).groupby(years).sum()
+    table.index.name = "year"
+    return table.astype(int)

@@ -132,3 +132,89 @@ def coverage(hits: ArrayLike, alpha: float) -> Coverage:
         lr_cc=lr_cc,
         p_cc=float(stats.chi2.sf(lr_cc, df=2)),
     )
+
+
+# --- Extensions (docs/METHOD.md section 9) ------------------------------------------------------
+
+
+def clopper_pearson(exceptions: int, n: int, confidence: float = 0.95) -> tuple[float, float]:
+    """Exact (Clopper-Pearson) confidence interval for a binomial rate."""
+    if n < 1 or not 0 <= exceptions <= n:
+        raise ValueError("need 0 <= exceptions <= n and n >= 1")
+    a = 1.0 - confidence
+    low = 0.0 if exceptions == 0 else float(stats.beta.ppf(a / 2, exceptions, n - exceptions + 1))
+    high = (
+        1.0 if exceptions == n else float(stats.beta.ppf(1 - a / 2, exceptions + 1, n - exceptions))
+    )
+    return low, high
+
+
+@dataclass(frozen=True)
+class EsTest:
+    """Du and Escanciano (2017) backtests of the tail beyond the VaR."""
+
+    mean_h: float
+    expected_h: float
+    u_stat: float
+    p_u: float
+    c_stat: float
+    p_c: float
+    lags: int
+
+
+def cumulative_violations(pit: ArrayLike, alpha: float) -> np.ndarray:
+    """H(t) = (p - u(t)) / p if u(t) <= p else 0, with p = 1 - alpha."""
+    check_level(alpha)
+    u = np.asarray(pit, dtype=np.float64)
+    if u.ndim != 1 or not np.all((u >= 0) & (u <= 1)):
+        raise ValueError("PIT values must be a one-dimensional series in [0, 1]")
+    p = 1.0 - alpha
+    return np.where(u <= p, (p - u) / p, 0.0)
+
+
+def du_escanciano(pit: ArrayLike, alpha: float, lags: int = 5) -> EsTest:
+    """Unconditional (normal) and conditional (chi-squared, `lags` df) ES backtests."""
+    h = cumulative_violations(pit, alpha)
+    t = h.size
+    if t <= lags + 1:
+        raise ValueError("series too short for the requested lags")
+    p = 1.0 - alpha
+    mean_h = float(h.mean())
+    u_stat = float(np.sqrt(t) * (mean_h - p / 2) / np.sqrt(p * (1 / 3 - p / 4)))
+    e = h - p / 2
+    gamma0 = float(np.mean(e * e))
+    c_stat = 0.0
+    if gamma0 > 0:
+        for j in range(1, lags + 1):
+            gamma_j = float(np.sum(e[j:] * e[:-j]) / (t - j))
+            c_stat += (gamma_j / gamma0) ** 2
+        c_stat *= t
+    return EsTest(
+        mean_h=mean_h,
+        expected_h=p / 2,
+        u_stat=u_stat,
+        p_u=float(2 * stats.norm.sf(abs(u_stat))),
+        c_stat=c_stat,
+        p_c=float(stats.chi2.sf(c_stat, df=lags)),
+        lags=lags,
+    )
+
+
+def traffic_light_counts(hits: ArrayLike, window: int = 250) -> np.ndarray:
+    """Exceptions in the last `window` forecasts, for each day from the window-th one on."""
+    h = np.asarray(hits).astype(np.int64)
+    if h.ndim != 1 or h.size < window:
+        raise ValueError(f"need at least {window} forecasts")
+    c = np.concatenate([[0], np.cumsum(h)])
+    out: np.ndarray = c[window:] - c[:-window]
+    return out
+
+
+def traffic_light_shares(counts: ArrayLike) -> dict[str, float]:
+    """Share of days in the Basel zones: green 0-4, yellow 5-9, red 10 or more exceptions."""
+    c = np.asarray(counts)
+    return {
+        "green": float(np.mean(c <= 4)),
+        "yellow": float(np.mean((c >= 5) & (c <= 9))),
+        "red": float(np.mean(c >= 10)),
+    }
