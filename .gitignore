@@ -1,0 +1,27 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+*.egg-info/
+build/
+dist/
+
+# Local data cache: Yahoo prices are not redistributed (see data/README.md)
+data/cache/
+
+# Demo run on synthetic data, never mixed with the real results
+results-demo/
+
+# Private notes, never published
+INTERVIEW.md
+*.private.md
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
