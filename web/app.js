@@ -87,6 +87,47 @@
     })
     .join("");
 
+  // Second step: five methods, three tests each (written by the Python run)
+  if (R.extension_raw) {
+    const ext = R.extension_raw;
+    const badge = (ok, label, p) =>
+      `<span class="bar-test ${ok ? "ok" : "rej"}">${label} ${ok ? "not rejected" : "rejected"} · ${pval(p)}</span>`;
+    $("ext-levels").innerHTML = [...new Set(ext.map((r) => r.level))]
+      .sort()
+      .map((a) => {
+        const sub = ext.filter((r) => r.level === a);
+        const scale = Math.max(...sub.map((r) => Math.max(r.exceptions, r.expected, r.rate_ci[1] * r.forecasts))) * 1.08;
+        const rowsHtml = sub
+          .map((r) => {
+            const w = (r.exceptions / scale) * 100;
+            const e = (r.expected / scale) * 100;
+            return `
+            <div class="bar-row">
+              <div class="bar-label"><span class="dot m-${esc(r.method)}"></span>${esc(r.label)}</div>
+              <div class="bar-track" role="img" aria-label="${esc(r.label)}: ${r.exceptions} exceptions, ${r.expected.toFixed(1)} expected">
+                <div class="bar m-${esc(r.method)}" style="width:${w.toFixed(2)}%"></div>
+                <div class="expected-tick" style="left:${e.toFixed(2)}%"></div>
+              </div>
+              <div class="bar-value"><strong>${r.exceptions}</strong><span>${pct(r.rate)} [${pct(r.rate_ci[0])}, ${pct(r.rate_ci[1])}]</span></div>
+              <div class="badges">
+                ${badge(!r.reject_uc, "Rate", r.p_uc)}
+                ${badge(!r.reject_ind, "Independence", r.p_ind)}
+                ${badge(!r.reject_es_u, "ES (U)", r.es_p_u)}
+              </div>
+            </div>`;
+          })
+          .join("");
+        return `<article class="level-card"><header><h3>VaR ${lvl(a)}</h3>
+          <p>Expected about ${sub[0].expected.toFixed(1)} exceptions; 95 % interval of the observed rate in brackets</p></header>${rowsHtml}</article>`;
+      })
+      .join("");
+    const tl = R.traffic_light_raw;
+    $("traffic-intro").textContent =
+      `Exceptions of the 99 % VaR in each of the ${int(tl[0].days)} overlapping windows of 250 forecasts: ` +
+      "green 0–4, yellow 5–9, red 10 or more. The windows overlap, so this is descriptive only; " +
+      "it borrows the Basel zones, it is not a regulatory calculation.";
+  }
+
   // Tables
   function table(el, data, columns) {
     const cols = columns || Object.keys(data[0]);
@@ -104,6 +145,8 @@
     `Relative gap between the simulated figures (${int(s.mc_simulations)} draws per date) and the ` +
     "exact Student t formula over every forecast date: the size of the simulation noise.";
   table($("mccheck"), R.mc_check);
+  if (R.traffic_light) table($("traffic"), R.traffic_light);
+  if (R.extension) table($("extension-table"), R.extension);
 
   // Current risk
   $("current-intro").textContent =

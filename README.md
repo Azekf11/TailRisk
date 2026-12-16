@@ -3,8 +3,9 @@
 One-day Value at Risk (VaR) and Expected Shortfall (ES) of a fixed four-ETF portfolio, measured
 three ways: historical, parametric (normal) and Monte Carlo (Student t).
 Each method is backtested out of sample over about twenty years of daily data (2006-12-27 to
-2026-11-30), with the Kupiec and
-Christoffersen tests, to check whether losses exceed the VaR as often as they should.
+2026-11-30), with the Kupiec and Christoffersen tests, to check whether losses exceed the VaR as
+often as they should. A second step adds two volatility-scaled methods (EWMA and filtered
+historical simulation) and a formal Expected Shortfall backtest.
 
 **Live demo:** <https://azekf11.github.io/TailRisk/>
 
@@ -95,6 +96,83 @@ Relative gap |Monte Carlo / closed-form Student t - 1|, over every forecast date
 All tables above are written by `python -m tailrisk.run`; full results in
 [results/summary.md](results/summary.md) and the CSV files in [results/](results/).
 
+## Second step: volatility scaling and a formal ES test
+
+The main results left two open points: ES was only described, and every method missed in
+clusters. Two standard volatility-scaled methods (EWMA normal, the RiskMetrics model with
+λ = 0.94, and filtered historical simulation, FHS) and a formal ES backtest (Du and Escanciano,
+2017) were therefore added. They were written down and committed in
+[docs/METHOD.md](docs/METHOD.md) section 9 after the main results but before being run, with
+predictions, and are reported apart from the main analysis.
+
+![VaR 99 % of the two volatility-scaled methods](results/figures/7_var99_scaled.png)
+
+- FHS comes closest to the promised coverage: 68 exceptions at 99 % for about 50 expected
+  (1.36 %, Kupiec still rejects, p = 0.016) and 263 for about 251 at 95 % (not rejected). The
+  unconditional ES test does not reject it (U = −0.10 at 99 %, 0.15 at 95 %); the conditional ES
+  test, which looks at clustering of tail days, still rejects it at both levels (p < 0.001), as it
+  rejects all five methods.
+- EWMA normal reacts to volatility but keeps normal tails: 111 exceptions at 99 %, against 68 for
+  FHS with the same volatility estimate, and the unconditional ES test rejects it with U > 0. Tail
+  shape, not only slow volatility, accounts for part of the normal model's misses.
+- The ES test rejects all three static methods at 99 % with U > 0, as predicted; this follows
+  mostly from their exception rates.
+- Volatility scaling removes most of the clustering, not all of it. At 95 % the independence
+  test no longer rejects EWMA or FHS. At 99 % it still does (EWMA p = 0.049, FHS p < 0.001): six
+  times a miss follows a miss (11 exceptions, on the same days for both methods), on the first
+  days of sudden shocks (June 2013, August 2015, February 2018, February 2020, April 2025),
+  before the volatility estimate has risen. The prediction that independence would not be
+  rejected at 99 % was wrong.
+- Basel traffic light at 99 %: over all windows of 250 forecasts, FHS is never in the red zone
+  (at most 8 exceptions); the static methods are red 8.9 % to 24.9 % of the time.
+
+![VaR 99 % exceptions per year](results/figures/6_exceptions_by_year.png)
+
+<!-- extension:start -->
+Extensions declared in docs/METHOD.md section 9 after the main results, before being run. Same 5,012 forecast days, W = 500. Rate interval: exact Clopper-Pearson, assumes independent exceptions. ES test: Du and Escanciano (2017); U > 0 means tail risk understated.
+
+| Method | Level | Exceptions (expected) | Rate [95 % CI] | Kupiec | Independence | ES test U | ES test C (5 lags) |
+|---|---|---|---|---|---|---|---|
+| Historical | 95 % | 291 (250.6) | 5.81 % [5.17 %, 6.49 %] | p = 0.011 | p < 0.001 | 2.49 (p = 0.013) | 447.28 (p < 0.001) |
+| Parametric (normal) | 95 % | 271 (250.6) | 5.41 % [4.80 %, 6.07 %] | p = 0.192 | p < 0.001 | 6.05 (p < 0.001) | 446.45 (p < 0.001) |
+| Monte Carlo (Student t, 5 df) | 95 % | 298 (250.6) | 5.95 % [5.31 %, 6.64 %] | p = 0.003 | p < 0.001 | 5.24 (p < 0.001) | 474.98 (p < 0.001) |
+| EWMA normal (RiskMetrics) | 95 % | 280 (250.6) | 5.59 % [4.97 %, 6.26 %] | p = 0.061 | p = 0.383 | 5.15 (p < 0.001) | 46.05 (p < 0.001) |
+| Filtered historical (FHS) | 95 % | 263 (250.6) | 5.25 % [4.65 %, 5.90 %] | p = 0.425 | p = 0.160 | 0.15 (p = 0.877) | 36.20 (p < 0.001) |
+| Historical | 99 % | 75 (50.1) | 1.50 % [1.18 %, 1.87 %] | p = 0.001 | p < 0.001 | 2.60 (p = 0.009) | 469.49 (p < 0.001) |
+| Parametric (normal) | 99 % | 119 (50.1) | 2.37 % [1.97 %, 2.83 %] | p < 0.001 | p < 0.001 | 15.95 (p < 0.001) | 443.61 (p < 0.001) |
+| Monte Carlo (Student t, 5 df) | 99 % | 91 (50.1) | 1.82 % [1.46 %, 2.22 %] | p < 0.001 | p < 0.001 | 7.21 (p < 0.001) | 581.98 (p < 0.001) |
+| EWMA normal (RiskMetrics) | 99 % | 111 (50.1) | 2.21 % [1.83 %, 2.66 %] | p < 0.001 | p = 0.049 | 12.50 (p < 0.001) | 51.72 (p < 0.001) |
+| Filtered historical (FHS) | 99 % | 68 (50.1) | 1.36 % [1.06 %, 1.72 %] | p = 0.016 | p < 0.001 | -0.10 (p = 0.921) | 34.14 (p < 0.001) |
+<!-- extension:end -->
+
+<!-- traffic:start -->
+Basel zones of the 99 % VaR over every window of 250 consecutive forecasts (4,763 overlapping windows, descriptive only).
+
+| Method | Green (0-4) | Yellow (5-9) | Red (10+) | Most exceptions in 250 days |
+|---|---|---|---|---|
+| Historical | 68.2 % | 22.9 % | 8.9 % | 18 |
+| Parametric (normal) | 52.3 % | 22.8 % | 24.9 % | 26 |
+| Monte Carlo (Student t, 5 df) | 57.5 % | 30.3 % | 12.2 % | 23 |
+| EWMA normal (RiskMetrics) | 29.0 % | 65.3 % | 5.7 % | 14 |
+| Filtered historical (FHS) | 71.6 % | 28.4 % | 0.0 % | 8 |
+<!-- traffic:end -->
+
+<details>
+<summary>Current risk of the volatility-scaled methods</summary>
+
+<!-- currentext:start -->
+Volatility-scaled methods, day after 2026-11-30.
+
+| Method | Level | VaR | ES |
+|---|---|---|---|
+| EWMA normal (RiskMetrics) | 95 % | 1.72 % | 2.16 % |
+| Filtered historical (FHS) | 95 % | 1.76 % | 2.77 % |
+| EWMA normal (RiskMetrics) | 99 % | 2.43 % | 2.79 % |
+| Filtered historical (FHS) | 99 % | 3.31 % | 4.47 % |
+<!-- currentext:end -->
+
+</details>
+
 ## Method and assumptions
 
 Every choice was written down and reviewed in [docs/METHOD.md](docs/METHOD.md) before the first
@@ -114,17 +192,31 @@ backtest was run; later changes are listed at its end.
   the loss of day t + 1. An exception is a loss strictly above the VaR.
 - **Tests**: Kupiec unconditional coverage (χ², 1 df), Christoffersen independence (χ², 1 df)
   and conditional coverage (χ², 2 df), 5 % significance.
+- **Second step** (method section 9): EWMA variance σ²(t+1) = 0.94 σ²(t) + 0.06 R(t)², used with
+  a normal (EWMA) or to rescale the window's returns (FHS); Du and Escanciano ES test on the
+  cumulative violations H = (p − u)/p 1{u ≤ p}, where u is the forecast probability of the
+  realised return; exact Clopper-Pearson intervals; Basel zones over 250-forecast windows.
 
 ## Limits
 
-- No GARCH or other volatility model, so the VaR adapts slowly when a crisis starts; this is the
-  likely main reason for the clustered exceptions. Left out on purpose to keep the comparison readable.
-- ES is only described on exception days, not formally backtested. The historical ES at 99 % is
-  the average of only 5 losses.
+- The three main methods have no volatility model, so they adapt slowly when a crisis starts;
+  the second step is consistent with this being a main reason for their clustered exceptions. EWMA uses a fixed
+  λ = 0.94; no GARCH model is fitted.
+- ES is tested with the unconditional and conditional Du and Escanciano tests, whose critical
+  values ignore the estimation error of the forecasts; the historical ES at 99 % is the average of
+  only 5 losses.
+- The historical and FHS VaR is the 6th worst of 500 losses. Even for a perfectly specified
+  model, a new loss beats it with probability 6/501, so about 1.2 % exceptions are expected at
+  99 % (5.2 % at 95 %), not 1 %. Kupiec tests the nominal 1 %, as fixed in advance; under this
+  finite-sample view, about 60 exceptions would be expected for these two methods instead of 50.
+- The extensions (section 9 of the method) were chosen after seeing the main results. They were
+  fixed in writing before being run, but they remain a second look at the same data.
+- With few exceptions at 99 % (68 to 119), the chi-squared approximation of the independence
+  test is rough; a handful of back-to-back days moves its p-value a lot.
 - One portfolio, one data source and fixed weights. The fund list was chosen in 2026, knowing these
   funds exist and cover 2008 (mild hindsight; no weight uses return data).
-- The six tests of each kind use the same losses and are not a family-wise test. A test that
-  does not reject does not prove a model right.
+- The tests use the same losses and are not a family-wise test (no multiple-testing
+  correction). A test that does not reject does not prove a model right.
 - The Student t with 5 degrees of freedom is an assumption, not an estimate.
 - Not investment advice, no trading strategy, no return forecast.
 

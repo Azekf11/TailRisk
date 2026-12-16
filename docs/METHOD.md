@@ -219,3 +219,116 @@ edits to this file were made after the first results, on 2026-12-16, both wordin
 
 An audit on 2026-12-16 added tests (ES with ties, full covariance of the simulation, agreement
 between generated results and documents) and changed no result.
+
+## 9. Extensions (declared on 2026-12-16, after the main results, before being computed)
+
+The main analysis above is unchanged and stays the headline. The main results showed two gaps:
+ES was only described, and every method had clustered exceptions. The extensions below test
+those two points. They were written down and committed before any of them was run; they are
+reported apart from the main analysis, as a second step, not as if they had been planned from
+the start. Same data, same 5,012 forecast days, same levels (95 % and 99 %), 5 % significance.
+
+Scope: EWMA and FHS go through every test of section 5 (Kupiec, Christoffersen) and the ES
+description, with W = 500 only (the W = 250 sensitivity stays limited to the three main methods).
+The ES test, the exact intervals, the traffic light and the per-year figure cover all five
+methods. As in section 5, there is no multiple-testing correction; with 5 methods, 2 levels and
+5 statistics, some p-values below 0.05 are expected by chance alone.
+
+### 9.1 Two volatility-scaled methods
+
+Both use an exponentially weighted (EWMA) variance of the portfolio return, with the fixed
+RiskMetrics daily value lambda = 0.94 (not fitted):
+
+sigma^2(i + 1) = lambda * sigma^2(i) + (1 - lambda) * R(i)^2,
+
+where sigma^2(i) is the forecast for return day i, known at the close of day i - 1. The
+recursion starts on the first return day of the data, with sigma^2 = sample variance (n - 1) of
+the first 500 portfolio returns, then runs over every later day. That start value uses returns
+up to the origin of the first forecast and no later, so no forecast sees its own target; its
+weight in the first forecast is 0.94^500, about 4e-14.
+
+- **EWMA normal (RiskMetrics).** Mean zero: VaR = sigma(t + 1) * z, ES = sigma(t + 1) * phi(z) /
+  (1 - alpha).
+- **Filtered historical simulation (FHS).** The last W = 500 returns of the window are divided by
+  their own sigma (z(j) = R(j) / sigma(j)), multiplied by today's sigma(t + 1), and VaR and ES are
+  read from these 500 rescaled returns with the historical formulas of section 4. No random draw.
+
+### 9.2 A formal ES backtest (Du and Escanciano, 2017)
+
+For each forecast, u(t) is the forecast probability of a return at or below the realised one
+(the probability integral transform):
+
+- historical and FHS: mid-rank u = (k + 0.5) / (W + 1), where k is the number of the W = 500
+  window returns (rescaled for FHS) at or below the realised return. The plain share k / W would
+  bias H upwards (under a correct model, E[H] = 3/501 instead of 0.005 at 99 %, about +1.2
+  standard errors on U over 5,012 days); the mid-rank removes most of that bias;
+- normal: Phi((R - m) / s); EWMA: Phi(R / sigma);
+- Monte Carlo Student t: the exact t distribution the simulation draws from (section 4), since the
+  simulated draws are not stored: u = t_5((R - m) / (s * sqrt(3/5))), with m and s the window's
+  portfolio mean and standard deviation. The VaR exceptions of this method still use the
+  simulated VaR, so the two are consistent only up to Monte Carlo error.
+
+With p = 1 - alpha, the cumulative violation is H(t) = (p - u(t)) / p when u(t) <= p, else 0. If
+the tail beyond the VaR is forecast correctly, H has mean p / 2 and variance p (1/3 - p/4), and:
+
+- unconditional test: U = sqrt(T) (mean(H) - p/2) / sqrt(p (1/3 - p/4)), standard normal,
+  two-sided p-value;
+- conditional test: C = T * sum over j = 1..5 of rho_j^2, chi-squared with 5 degrees of freedom,
+  where rho_j = gamma_j / gamma_0, gamma_j = (1 / (T - j)) * sum over t > j of
+  (H(t) - p/2)(H(t - j) - p/2) and gamma_0 = (1 / T) * sum of (H(t) - p/2)^2.
+
+Reading: U > 0 means the forecasts put too little probability or too little size in the tail
+(risk understated); U < 0 means risk overstated.
+
+Limits stated in advance: the asymptotic critical values ignore estimation error in the forecasts
+(Du and Escanciano propose a correction that is not used here), and for the historical method u
+is discrete. The test checks the whole tail beyond the VaR, which is what ES depends on; it is
+not a test of the ES number alone.
+
+### 9.3 Uncertainty and regulatory reading of the exception counts
+
+- Exact 95 % Clopper-Pearson interval for every exception rate:
+  [Beta^-1(0.025; x, T - x + 1), Beta^-1(0.975; x + 1, T - x)], with 0 or 1 at the edges. It
+  assumes independent exceptions, which section 5 already rejects, so it is too narrow under
+  the observed clustering.
+- Basel traffic light, 99 % VaR only: on each day from the 250th forecast on, count the
+  exceptions of the last 250 forecasts; green 0 to 4, yellow 5 to 9, red 10 or more. Report the
+  share of days in each zone, for all five methods. The 250-day windows overlap, so these shares
+  are strongly autocorrelated and descriptive only. This only borrows the zones; it is not a
+  regulatory calculation (no 10-day horizon, no capital multiplier).
+- Exceptions per calendar year at 99 %, one figure.
+
+### 9.4 Expected results, stated before running
+
+- EWMA and FHS react to a volatility jump within weeks: at 99 %, their independence test should
+  not reject (p > 0.05), unlike the three static methods.
+- EWMA normal keeps normal tails: it may still have too many 99 % exceptions. FHS keeps the
+  empirical tail shape: at 99 % it should have the smallest gap |x / T - p| of the five methods.
+- The unconditional ES test should reject the three static methods at 99 % with U > 0. This
+  follows mostly from their exception rates (1.5 % to 2.4 % against 1 %), already known, so such
+  a rejection says little new about the size of the losses beyond the VaR.
+
+### 9.5 Review before running the extensions
+
+An independent review of this section, before anything in it was computed, led to: an explicit
+start of the EWMA recursion, the mid-rank PIT for the historical and FHS methods, the stated
+divisors of the autocorrelations, the explicit Student t PIT, the sign reading of U, the
+Clopper-Pearson formula and caveat, the scope paragraph and measurable predictions.
+
+### 9.6 Outcome against the predictions (written after running, 2026-12-16)
+
+Nothing in sections 9.1 to 9.5 was changed after the extensions were run.
+
+- Independence at 99 % for EWMA and FHS: **wrong**. The test still rejects (EWMA p = 0.049, FHS
+  p < 0.001). Six times a miss follows a miss (11 exceptions, the same days for both methods), on
+  the first days of sudden shocks, before the EWMA volatility has risen. Not predicted: at 95 %
+  the test does not reject them (p = 0.38 and 0.16).
+- Smallest gap to the nominal 99 % rate for FHS: **right** (1.36 %, against 1.50 % for the next
+  best method), although Kupiec still rejects (p = 0.016).
+- ES test rejects the three static methods at 99 % with U > 0: **right**, and, as stated, mostly a
+  consequence of their known exception rates.
+- Not predicted: the unconditional ES test (U) does not reject FHS at either level and rejects
+  EWMA normal at both; the conditional ES test (C) rejects all five methods at both levels.
+- Noted by the final review: the historical and FHS VaR is the 6th worst of 500 losses, so even a
+  correct model would give about 6/501 = 1.2 % exceptions at 99 % (26/501 = 5.2 % at 95 %). Kupiec
+  keeps the nominal rate, as fixed in section 5; this is reported as a caveat, not a change.

@@ -18,6 +18,7 @@
       <div class="toplinks">
         <a href="#results">Results</a>
         <a href="#backtest">Backtest</a>
+        <a href="#extension">Second step</a>
         <a href="#method">Method</a>
         <a class="ghost" href="https://github.com/Azekf11/TailRisk">Code ↗</a>
       </div>
@@ -91,6 +92,40 @@
         <p id="mc-intro"></p>
         <div class="table-wrap"><table id="mccheck"></table></div>
       </details>
+    </section>
+
+    <section class="band" id="extension" aria-labelledby="h-ext">
+      <div class="wrap section">
+        <p class="section-kicker">Second step</p>
+        <h2 id="h-ext">Does reacting to volatility fix it?</h2>
+        <p class="section-intro">
+          The misses cluster partly because the three methods above weigh all 500 days of their
+          window equally, so they react slowly when a crisis starts. Two standard fixes rescale risk to current volatility: EWMA (RiskMetrics)
+          and filtered historical simulation. A formal test of the tail beyond the VaR
+          (Du and Escanciano) is added for all five methods. These checks were written down
+          after the main results and before being run, and are reported separately.
+        </p>
+        <div class="levels" id="ext-levels"></div>
+        <p class="fine">
+          Badges: Kupiec (exception rate), independence (do misses follow misses?) and the
+          unconditional ES test U (is the tail beyond the VaR forecast correctly on average?), all
+          at 5 %. The conditional ES test C, in the table below, rejects all five methods. Rate interval: exact
+          Clopper-Pearson, which assumes independent exceptions.
+        </p>
+        <figure class="figure-main">
+          <img src="../results/figures/7_var99_scaled.png" alt="Two panels: daily losses with the 99 percent VaR of the EWMA and filtered historical methods, which rise quickly when volatility jumps." loading="lazy">
+        </figure>
+        <figure class="figure-main" style="margin-top:20px">
+          <img src="../results/figures/6_exceptions_by_year.png" alt="Heat map of 99 percent VaR exceptions per year for the five methods; the static methods pile up exceptions in 2008." loading="lazy">
+        </figure>
+        <h3 class="table-title">Basel traffic light, 99 % VaR</h3>
+        <p class="fine" id="traffic-intro"></p>
+        <div class="table-card"><div class="table-wrap"><table id="traffic"></table></div></div>
+        <details class="more">
+          <summary>All five methods: coverage, exact intervals and ES tests</summary>
+          <div class="table-wrap"><table id="extension-table"></table></div>
+        </details>
+      </div>
     </section>
 
     <section class="band" aria-labelledby="h-now">

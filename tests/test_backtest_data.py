@@ -18,7 +18,7 @@ from tailrisk.backtest import (
 )
 from tailrisk.synthetic import SYNTHETIC_TICKERS, synthetic_prices
 
-SMALL = Settings(window=60, levels=(0.95, 0.99), n_sims=2000, dof=5.0, seed=1)
+SMALL = Settings(window=60, levels=(0.95, 0.99), n_sims=2000, dof=5.0, seed=1, ewma_init=60)
 WEIGHTS = pd.Series([0.4, 0.2, 0.3, 0.1], index=list(SYNTHETIC_TICKERS))
 
 
@@ -94,7 +94,7 @@ def test_duplicate_level_labels_rejected() -> None:
 
 
 def test_common_first_target(returns: pd.DataFrame) -> None:
-    short = Settings(window=30, levels=SMALL.levels, n_sims=500, dof=5.0, seed=1)
+    short = Settings(window=30, levels=SMALL.levels, n_sims=500, dof=5.0, seed=1, ewma_init=60)
     a = rolling_forecasts(returns, WEIGHTS, SMALL, first_target=SMALL.window)
     b = rolling_forecasts(returns, WEIGHTS, short, first_target=SMALL.window)
     assert a.index.equals(b.index)
@@ -108,7 +108,7 @@ def test_short_series_rejected(returns: pd.DataFrame) -> None:
 
 
 def test_mc_matches_closed_form_roughly(returns: pd.DataFrame) -> None:
-    fc = rolling_forecasts(returns, WEIGHTS, Settings(60, (0.99,), 20_000, 5.0, 1))
+    fc = rolling_forecasts(returns, WEIGHTS, Settings(60, (0.99,), 20_000, 5.0, 1, ewma_init=60))
     rel = (fc["mc_t_var_99"] / fc["t_exact_var_99"] - 1).abs()
     # 20,000 draws: the relative standard error of a 99 % t(5) quantile is about 1.9 %
     assert rel.mean() < 0.03

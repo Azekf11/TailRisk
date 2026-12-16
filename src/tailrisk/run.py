@@ -22,9 +22,11 @@ from tailrisk.backtest import (
     Settings,
     current_forecast,
     evaluate,
+    exceptions_by_year,
     level_tag,
     portfolio_losses,
     rolling_forecasts,
+    traffic_light,
 )
 from tailrisk.synthetic import synthetic_prices
 
@@ -46,11 +48,13 @@ def md_table(frame: pd.DataFrame) -> str:
     return "\n".join(lines)
 
 
-def current_table(cur: dict[str, float], levels: tuple[float, ...]) -> pd.DataFrame:
+def current_table(
+    cur: dict[str, float], levels: tuple[float, ...], methods: tuple[str, ...] = config.METHODS
+) -> pd.DataFrame:
     rows = []
     for alpha in levels:
         tag = level_tag(alpha)
-        for method in config.METHODS:
+        for method in methods:
             rows.append(
                 {
                     "Method": config.METHOD_LABELS[method],
@@ -89,6 +93,48 @@ def backtest_table(table: pd.DataFrame) -> pd.DataFrame:
     return out
 
 
+def extension_table(table: pd.DataFrame) -> pd.DataFrame:
+    """Coverage with exact intervals and the Du-Escanciano ES tests (METHOD.md section 9)."""
+
+    def stat(v: float, p: float) -> str:
+        return f"{v:.2f} ({pval(p)})"
+
+    return pd.DataFrame(
+        {
+            "Method": table["method"].map(config.METHOD_LABELS),
+            "Level": table["level"].map(lambda a: f"{level_tag(a)} %"),
+            "Exceptions (expected)": [
+                f"{x} ({e:.1f})"
+                for x, e in zip(table["exceptions"], table["expected"], strict=True)
+            ],
+            "Rate [95 % CI]": [
+                f"{pct(r)} [{pct(lo)}, {pct(hi)}]"
+                for r, lo, hi in zip(
+                    table["rate"], table["rate_ci_low"], table["rate_ci_high"], strict=True
+                )
+            ],
+            "Kupiec": table["p_uc"].map(pval),
+            "Independence": table["p_ind"].map(pval),
+            "ES test U": [stat(u, p) for u, p in zip(table["es_u"], table["es_p_u"], strict=True)],
+            "ES test C (5 lags)": [
+                stat(c, p) for c, p in zip(table["es_c"], table["es_p_c"], strict=True)
+            ],
+        }
+    )
+
+
+def traffic_table(table: pd.DataFrame) -> pd.DataFrame:
+    return pd.DataFrame(
+        {
+            "Method": table["method"].map(config.METHOD_LABELS),
+            "Green (0-4)": table["green"].map(lambda v: pct(v, 1)),
+            "Yellow (5-9)": table["yellow"].map(lambda v: pct(v, 1)),
+            "Red (10+)": table["red"].map(lambda v: pct(v, 1)),
+            "Most exceptions in 250 days": table["max_exceptions"],
+        }
+    )
+
+
 def raw_backtest(table: pd.DataFrame) -> list[dict[str, Any]]:
     """Unformatted backtest numbers for the web page, with the 5 % test decisions."""
     rows = []
@@ -111,6 +157,13 @@ def raw_backtest(table: pd.DataFrame) -> list[dict[str, Any]]:
                 "mean_loss_to_es": None
                 if np.isnan(r["mean_loss_to_es"])
                 else float(r["mean_loss_to_es"]),
+                "rate_ci": [float(r["rate_ci_low"]), float(r["rate_ci_high"])],
+                "es_u": float(r["es_u"]),
+                "es_p_u": float(r["es_p_u"]),
+                "es_c": float(r["es_c"]),
+                "es_p_c": float(r["es_p_c"]),
+                "reject_es_u": bool(r["es_p_u"] < config.SIGNIFICANCE),
+                "reject_es_c": bool(r["es_p_c"] < config.SIGNIFICANCE),
             }
         )
     return rows
@@ -188,6 +241,14 @@ def run(demo: bool = False, allow_changed: bool = False) -> dict[str, Any]:
     cur_tab.to_csv(out_dir / "current_risk.csv", index=False)
     mc_tab = mc_check(fc_main, config.LEVELS)
     mc_tab.to_csv(out_dir / "mc_check.csv", index=False)
+    # Extensions (docs/METHOD.md section 9): five methods, same forecast days, W = 500 only.
+    eval_ext = evaluate(fc_main, config.ALL_METHODS, config.LEVELS)
+    eval_ext.to_csv(out_dir / "extensions_w500.csv", index=False, float_format="%.6g")
+    tl = traffic_light(fc_main, config.ALL_METHODS)
+    tl.to_csv(out_dir / "traffic_light_99.csv", index=False, float_format="%.6g")
+    years = exceptions_by_year(fc_main, config.ALL_METHODS, 0.99)
+    years.to_csv(out_dir / "exceptions_by_year_99.csv")
+    cur_ext = current_table(cur, config.LEVELS, config.EXT_METHODS)
     if not demo:
         config.CACHE_DIR.mkdir(parents=True, exist_ok=True)
         fc_main.to_csv(config.CACHE_DIR / "forecasts_w500.csv", float_format="%.8g")
@@ -232,6 +293,21 @@ def run(demo: bool = False, allow_changed: bool = False) -> dict[str, Any]:
             f"({config.MC_SIMULATIONS:,} draws each).\n\n" + md_table(mc_tab)
         ),
     }
+    blocks["extension"] = (
+        "Extensions declared in docs/METHOD.md section 9 after the main results, before being "
+        f"run. Same {len(fc_main):,} forecast days, W = {main.window}. Rate interval: exact "
+        "Clopper-Pearson, assumes independent exceptions. ES test: Du and Escanciano (2017); "
+        "U > 0 means tail risk understated.\n\n" + md_table(extension_table(eval_ext))
+    )
+    blocks["traffic"] = (
+        "Basel zones of the 99 % VaR over every window of 250 consecutive forecasts "
+        f"({int(tl['days'].iloc[0]):,} overlapping windows, descriptive only).\n\n"
+        + md_table(traffic_table(tl))
+    )
+    blocks["currentext"] = (
+        f"Volatility-scaled methods, day after {returns.index[-1]:%Y-%m-%d}.\n\n"
+        + md_table(cur_ext)
+    )
     summary = "# Results\n\nGenerated by `python -m tailrisk.run`. Do not edit by hand.\n\n"
     if changed:
         summary += (
@@ -243,6 +319,9 @@ def run(demo: bool = False, allow_changed: bool = False) -> dict[str, Any]:
         "backtest": "Backtest (main)",
         "sensitivity": "Backtest (sensitivity)",
         "mccheck": "Monte Carlo check",
+        "extension": "Extensions: volatility-scaled methods and ES test",
+        "traffic": "Extensions: Basel traffic light",
+        "currentext": "Extensions: current risk",
     }
     for key, text in blocks.items():
         summary += f"## {titles[key]}\n\n{text}\n\n"
@@ -257,6 +336,15 @@ def run(demo: bool = False, allow_changed: bool = False) -> dict[str, Any]:
         fc_main, config.LEVELS, fig_dir / "4_cumulative_exceptions.png", note
     )
     plots.exception_rates(eval_main, fig_dir / "5_exception_rates.png", note)
+    plots.exceptions_heatmap(years, config.ALL_METHODS, fig_dir / "6_exceptions_by_year.png", note)
+    plots.var_backtest(
+        fc_main,
+        0.99,
+        fig_dir / "7_var99_scaled.png",
+        note,
+        methods=config.EXT_METHODS,
+        title="Extension: volatility-scaled VaR 99 % and realised losses (gains not shown)",
+    )
 
     payload: dict[str, Any] = {
         "synthetic": demo,
@@ -296,6 +384,21 @@ def run(demo: bool = False, allow_changed: bool = False) -> dict[str, Any]:
         ],
         "sensitivity": backtest_table(eval_sens).to_dict("records"),
         "mc_check": mc_tab.to_dict("records"),
+        "extension": extension_table(eval_ext).to_dict("records"),
+        "extension_raw": raw_backtest(eval_ext),
+        "traffic_light": traffic_table(tl).to_dict("records"),
+        "traffic_light_raw": tl.to_dict("records"),
+        "current_ext_raw": [
+            {
+                "method": m,
+                "label": config.METHOD_LABELS[m],
+                "level": a,
+                "var": cur[f"{m}_var_{level_tag(a)}"],
+                "es": cur[f"{m}_es_{level_tag(a)}"],
+            }
+            for a in config.LEVELS
+            for m in config.EXT_METHODS
+        ],
     }
     if changed:
         print("Data differ from the manifest: README, RAPPORT and the web data were not updated.")

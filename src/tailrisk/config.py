@@ -42,4 +42,14 @@ METHOD_LABELS: dict[str, str] = {
     "historical": "Historical",
     "normal": "Parametric (normal)",
     "mc_t": "Monte Carlo (Student t, 5 df)",
+    "ewma": "EWMA normal (RiskMetrics)",
+    "fhs": "Filtered historical (FHS)",
 }
+
+# Extensions, declared in docs/METHOD.md section 9 after the main results, before running.
+EXT_METHODS: tuple[str, ...] = ("ewma", "fhs")
+ALL_METHODS: tuple[str, ...] = METHODS + EXT_METHODS
+EWMA_LAMBDA = 0.94  # RiskMetrics daily value, fixed
+EWMA_INIT = 500  # sigma^2(0) = sample variance of the first 500 portfolio returns
+ES_TEST_LAGS = 5  # conditional Du-Escanciano test
+TRAFFIC_WINDOW = 250  # Basel traffic light: exceptions in the last 250 forecasts (99 % VaR)
