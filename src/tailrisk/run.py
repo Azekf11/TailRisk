@@ -89,6 +89,33 @@ def backtest_table(table: pd.DataFrame) -> pd.DataFrame:
     return out
 
 
+def raw_backtest(table: pd.DataFrame) -> list[dict[str, Any]]:
+    """Unformatted backtest numbers for the web page, with the 5 % test decisions."""
+    rows = []
+    for r in table.to_dict("records"):
+        rows.append(
+            {
+                "method": r["method"],
+                "label": config.METHOD_LABELS[str(r["method"])],
+                "level": float(r["level"]),
+                "forecasts": int(r["forecasts"]),
+                "exceptions": int(r["exceptions"]),
+                "expected": float(r["expected"]),
+                "rate": float(r["rate"]),
+                "p_uc": float(r["p_uc"]),
+                "p_ind": float(r["p_ind"]),
+                "p_cc": float(r["p_cc"]),
+                "reject_uc": bool(r["p_uc"] < config.SIGNIFICANCE),
+                "reject_ind": bool(r["p_ind"] < config.SIGNIFICANCE),
+                "reject_cc": bool(r["p_cc"] < config.SIGNIFICANCE),
+                "mean_loss_to_es": None
+                if np.isnan(r["mean_loss_to_es"])
+                else float(r["mean_loss_to_es"]),
+            }
+        )
+    return rows
+
+
 def mc_check(forecasts: pd.DataFrame, levels: tuple[float, ...]) -> pd.DataFrame:
     rows = []
     for alpha in levels:
@@ -250,10 +277,23 @@ def run(demo: bool = False, allow_changed: bool = False) -> dict[str, Any]:
             "mc_simulations": config.MC_SIMULATIONS,
             "mc_dof": config.MC_DOF,
             "seed": config.SEED,
+            "significance": config.SIGNIFICANCE,
         },
         "backtest_period": {"first": f"{first:%Y-%m-%d}", "last": f"{last:%Y-%m-%d}"},
         "current": cur_tab.to_dict("records"),
         "backtest": backtest_table(eval_main).to_dict("records"),
+        "backtest_raw": raw_backtest(eval_main),
+        "current_raw": [
+            {
+                "method": m,
+                "label": config.METHOD_LABELS[m],
+                "level": a,
+                "var": cur[f"{m}_var_{level_tag(a)}"],
+                "es": cur[f"{m}_es_{level_tag(a)}"],
+            }
+            for a in config.LEVELS
+            for m in config.METHODS
+        ],
         "sensitivity": backtest_table(eval_sens).to_dict("records"),
         "mc_check": mc_tab.to_dict("records"),
     }
@@ -261,15 +301,15 @@ def run(demo: bool = False, allow_changed: bool = False) -> dict[str, Any]:
         print("Data differ from the manifest: README, RAPPORT and the web data were not updated.")
     elif not demo:
         config.WEB_DATA_FILE.parent.mkdir(parents=True, exist_ok=True)
-        text = json.dumps(payload, indent=2)
-        config.WEB_DATA_FILE.write_text(text + "\n", encoding="utf-8")
+        web_json = json.dumps(payload, indent=2)
+        config.WEB_DATA_FILE.write_text(web_json + "\n", encoding="utf-8")
         # same data as a script, so the page also works when opened from disk (file://)
         config.WEB_DATA_FILE.with_suffix(".js").write_text(
-            f"window.TAILRISK_RESULTS = {text};\n", encoding="utf-8"
+            f"window.TAILRISK_RESULTS = {web_json};\n", encoding="utf-8"
         )
         for doc in (config.ROOT / "README.md", config.ROOT / "docs" / "RAPPORT.md"):
-            for key, text in blocks.items():
-                replace_block(doc, key, text)
+            for key, block in blocks.items():
+                replace_block(doc, key, block)
     print(f"Done in {time.perf_counter() - t0:.0f} s. Outputs in {out_dir}")
     return payload
 
