@@ -332,3 +332,49 @@ Nothing in sections 9.1 to 9.5 was changed after the extensions were run.
 - Noted by the final review: the historical and FHS VaR is the 6th worst of 500 losses, so even a
   correct model would give about 6/501 = 1.2 % exceptions at 99 % (26/501 = 5.2 % at 95 %). Kupiec
   keeps the nominal rate, as fixed in section 5; this is reported as a caveat, not a change.
+
+## 10. Small-sample p-values and power (declared on 2026-12-17, before being computed)
+
+The chi-squared and normal p-values of sections 5 and 9 are large-sample approximations. With
+68 to 119 exceptions at 99 %, and only six back-to-back pairs for EWMA and FHS, they can be
+rough. This section adds p-values that do not rely on those approximations, and the power of the
+Kupiec test. It changes no forecast and no decision rule: the decisions reported so far stay
+based on the asymptotic p-values fixed in sections 5 and 9; the new p-values are a robustness
+check, reported next to them, and any disagreement is discussed, not hidden.
+
+### 10.1 Small-sample p-values
+
+For every method and level of section 9 (five methods, two levels):
+
+- **Kupiec, exact.** Under the null, the number of exceptions is Binomial(T, p). The exact
+  p-value is the probability, under that distribution, of an LR_uc at least as large as the
+  observed one (sum of the binomial probabilities of every count x' with LR_uc(x') >=
+  LR_uc(x), up to 1e-9 relative tolerance). No simulation.
+- **Independence, permutation.** Under independence with a constant rate, every ordering of the
+  observed exceptions is equally likely. The observed exception series is shuffled 9,999 times
+  (seed 20261217); the p-value is (1 + number of shuffles with LR_ind >= observed) / 10,000.
+  This conditions on the observed number of exceptions, so it tests timing only.
+- **Conditional coverage, Monte Carlo.** 9,999 series of T independent Bernoulli(p) days (seed
+  20261218); p-value (1 + number with LR_cc >= observed) / 10,000.
+- **ES tests U and C, Monte Carlo.** 9,999 series of T independent uniform PIT values (seed
+  20261219); U is compared two-sided (|U| >= |U observed|), C one-sided. For the historical and
+  FHS methods the PIT is discrete (mid-rank, section 9.2), so this null is an approximation.
+
+The same simulated null series are used for every method at a given level. With 9,999 draws,
+the smallest p-value that can be reported is 1 / 10,000 = 0.0001.
+
+### 10.2 Power of the Kupiec test
+
+Exact probability that Kupiec rejects at 5 % when the true exception rate is q, for a 99 % VaR,
+q from 1.0 % to 2.5 % in steps of 0.1 %, with T = 5,012 (this backtest) and T = 250 (one year,
+the Basel window). One figure.
+
+### 10.3 Expected results, stated before running
+
+- At 99 %, the small-sample p-values should agree with the asymptotic ones to within a factor of
+  about two wherever the asymptotic p-value is below 0.001; no rejection of the three static
+  methods should change.
+- The two borderline independence results at 99 % (EWMA p = 0.049, FHS p < 0.001) are the ones
+  most likely to move; no direction is predicted.
+- With T = 250, Kupiec should have low power: below 50 % against a true rate of 2 %. With
+  T = 5,012 it should be above 99 % against 2 %.
