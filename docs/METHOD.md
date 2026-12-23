@@ -344,37 +344,69 @@ check, reported next to them, and any disagreement is discussed, not hidden.
 
 ### 10.1 Small-sample p-values
 
-For every method and level of section 9 (five methods, two levels):
+For every method and level of section 9 (five methods, two levels, W = 500 only; the W = 250
+sensitivity is excluded). Random numbers come from numpy.random.default_rng(seed) (PCG64).
 
 - **Kupiec, exact.** Under the null, the number of exceptions is Binomial(T, p). The exact
   p-value is the probability, under that distribution, of an LR_uc at least as large as the
-  observed one (sum of the binomial probabilities of every count x' with LR_uc(x') >=
-  LR_uc(x), up to 1e-9 relative tolerance). No simulation.
+  observed one: the sum of the binomial probabilities of every count x' with
+  LR_uc(x') >= LR_uc(x) - 1e-9 * max(1, LR_uc(x)). This LR-ordered p-value is two-sided by
+  construction (it is not a doubled one-sided p-value). No simulation.
 - **Independence, permutation.** Under independence with a constant rate, every ordering of the
   observed exceptions is equally likely. The observed exception series is shuffled 9,999 times
   (seed 20261217); the p-value is (1 + number of shuffles with LR_ind >= observed) / 10,000.
-  This conditions on the observed number of exceptions, so it tests timing only.
-- **Conditional coverage, Monte Carlo.** 9,999 series of T independent Bernoulli(p) days (seed
-  20261218); p-value (1 + number with LR_cc >= observed) / 10,000.
-- **ES tests U and C, Monte Carlo.** 9,999 series of T independent uniform PIT values (seed
-  20261219); U is compared two-sided (|U| >= |U observed|), C one-sided. For the historical and
-  FHS methods the PIT is discrete (mid-rank, section 9.2), so this null is an approximation.
+  This conditions on the observed number of exceptions, so it tests timing only. Its null is
+  exchangeability (independent days with a fixed number of exceptions), which is stricter than
+  Christoffersen's first-order Markov null: a rate that drifts over time can also be rejected.
+  Given x, LR_ind takes few distinct values, so ties are common; ties count as "at least as
+  large" (with the same tolerance as above) in every test of this section, which makes these
+  p-values slightly conservative.
+- **Conditional coverage, Monte Carlo.** 9,999 series of T independent Bernoulli(p) days, an
+  exception being 1{V < p} with V uniform (seed 20261218); p-value (1 + number with LR_cc >=
+  observed) / 10,000.
+- **ES tests U and C, Monte Carlo.** 9,999 series of T independent PIT values; U is compared
+  two-sided (|U| >= |U observed|), C one-sided. For the normal, Student t and EWMA methods the
+  null PIT is uniform on (0, 1) (seed 20261219). For the historical and FHS methods it is the
+  discrete mid-rank u = (k + 0.5) / 501 with k uniform on {0, ..., 500} (seed 20261220), which is
+  the exact distribution of their PIT for a correctly specified, exchangeable model.
 
-The same simulated null series are used for every method at a given level. With 9,999 draws,
-the smallest p-value that can be reported is 1 / 10,000 = 0.0001.
+What is reused: at a given level, the conditional-coverage null series and each of the two ES
+null sets are shared by every method; the same seeds are used at both levels. The shuffles depend
+on each observed series and are drawn per method and level from seed 20261217. With 9,999 draws,
+the smallest p-value that can be reported is 1 / 10,000 = 0.0001; each Monte Carlo p-value is
+reported in the CSV file with the 95 % Clopper-Pearson interval of its count. Like the asymptotic
+ones, these p-values ignore the estimation error of the forecasts: they are not exact in that
+sense.
 
 ### 10.2 Power of the Kupiec test
 
-Exact probability that Kupiec rejects at 5 % when the true exception rate is q, for a 99 % VaR,
-q from 1.0 % to 2.5 % in steps of 0.1 %, with T = 5,012 (this backtest) and T = 250 (one year,
-the Basel window). One figure.
+For a 99 % VaR, the probability that Kupiec rejects when the true exception rate is q:
+power(q) = sum over the rejection region of Binomial(x; T, q), with the rule of section 5
+(reject iff LR_uc(x) > 3.8415, the 95 % quantile of chi-squared with 1 df). The same quantity
+with the exact rule (exact p-value <= 0.05) is reported next to it. q = k / 1000 for k = 10 to
+25; at q = 1.0 % the number is the size of the test, not its power. The region also contains
+low counts (for T = 250, x = 0 rejects); the share of the power that comes from counts above
+T * 0.01 is reported. T = 5,012 (this backtest) and T = 250 (one year, the Basel window). One
+figure.
 
 ### 10.3 Expected results, stated before running
 
-- At 99 %, the small-sample p-values should agree with the asymptotic ones to within a factor of
-  about two wherever the asymptotic p-value is below 0.001; no rejection of the three static
-  methods should change.
-- The two borderline independence results at 99 % (EWMA p = 0.049, FHS p < 0.001) are the ones
-  most likely to move; no direction is predicted.
+- Kupiec: the exact p-value should be within a factor of two of the asymptotic one for all ten
+  method-level pairs.
+- Permutation and Monte Carlo p-values: the asymptotic p-value should lie inside the 95 %
+  Clopper-Pearson interval of k / N (when k = 0, the asymptotic p-value should be below 3.7e-4).
+- No decision should change: for none of the five tests (Kupiec, LR_ind, LR_cc, U, C) and none
+  of the ten method-level pairs should the small-sample p-value fall on the other side of 0.05
+  from the asymptotic one.
+- No prediction: the EWMA independence result at 99 % (asymptotic p = 0.049) is the one closest
+  to 0.05.
 - With T = 250, Kupiec should have low power: below 50 % against a true rate of 2 %. With
   T = 5,012 it should be above 99 % against 2 %.
+
+### 10.4 Review before running
+
+An independent review of this section, before anything in it was computed, led to: the explicit
+power rule (3.8415) with the exact rule next to it, testable predictions, the exact discrete null
+for the historical and FHS PIT, the exchangeability note and tie rule for the permutation test,
+the random-number and reuse details, the tolerance of the exact Kupiec p-value, and the
+exclusion of W = 250.
