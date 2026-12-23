@@ -147,6 +147,8 @@
   table($("mccheck"), R.mc_check);
   if (R.traffic_light) table($("traffic"), R.traffic_light);
   if (R.extension) table($("extension-table"), R.extension);
+  if (R.power) table($("power"), R.power);
+  if (R.small_sample) table($("small-sample"), R.small_sample);
 
   // Current risk
   $("current-intro").textContent =

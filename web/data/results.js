@@ -893,6 +893,564 @@ window.TAILRISK_RESULTS = {
       "max_exceptions": 8
     }
   ],
+  "small_sample": [
+    {
+      "Method": "Historical",
+      "Level": "95 %",
+      "Kupiec": "0.011 / 0.011",
+      "Independence": "2.3e-09 / 1.0e-04",
+      "Cond. coverage": "6.6e-10 / 1.0e-04",
+      "ES test U": "0.013 / 0.014",
+      "ES test C": "1.9e-94 / 1.0e-04"
+    },
+    {
+      "Method": "Parametric (normal)",
+      "Level": "95 %",
+      "Kupiec": "0.192 / 0.195",
+      "Independence": "3.4e-09 / 1.0e-04",
+      "Cond. coverage": "1.1e-08 / 1.0e-04",
+      "ES test U": "1.4e-09 / 1.0e-04",
+      "ES test C": "2.9e-94 / 1.0e-04"
+    },
+    {
+      "Method": "Monte Carlo (Student t, 5 df)",
+      "Level": "95 %",
+      "Kupiec": "0.003 / 0.003",
+      "Independence": "1.1e-08 / 1.0e-04",
+      "Cond. coverage": "9.0e-10 / 1.0e-04",
+      "ES test U": "1.6e-07 / 1.0e-04",
+      "ES test C": "2.0e-100 / 1.0e-04"
+    },
+    {
+      "Method": "EWMA normal (RiskMetrics)",
+      "Level": "95 %",
+      "Kupiec": "0.061 / 0.065",
+      "Independence": "0.383 / 0.412",
+      "Cond. coverage": "0.118 / 0.121",
+      "ES test U": "2.6e-07 / 1.0e-04",
+      "ES test C": "8.9e-09 / 1.0e-04"
+    },
+    {
+      "Method": "Filtered historical (FHS)",
+      "Level": "95 %",
+      "Kupiec": "0.425 / 0.437",
+      "Independence": "0.160 / 0.203",
+      "Cond. coverage": "0.271 / 0.285",
+      "ES test U": "0.877 / 0.878",
+      "ES test C": "8.7e-07 / 2.0e-04"
+    },
+    {
+      "Method": "Historical",
+      "Level": "99 %",
+      "Kupiec": "0.001 / 0.001",
+      "Independence": "1.3e-06 / 1.0e-04",
+      "Cond. coverage": "3.6e-08 / 1.0e-04",
+      "ES test U": "0.009 / 0.010",
+      "ES test C": "3.1e-99 / 1.0e-04"
+    },
+    {
+      "Method": "Parametric (normal)",
+      "Level": "99 %",
+      "Kupiec": "9.8e-17 / 1.0e-16",
+      "Independence": "1.7e-09 / 1.0e-04",
+      "Cond. coverage": "1.3e-23 / 1.0e-04",
+      "ES test U": "2.9e-57 / 1.0e-04",
+      "ES test C": "1.2e-93 / 1.0e-04"
+    },
+    {
+      "Method": "Monte Carlo (Student t, 5 df)",
+      "Level": "99 %",
+      "Kupiec": "1.9e-07 / 2.6e-07",
+      "Independence": "5.6e-09 / 1.0e-04",
+      "Cond. coverage": "5.3e-14 / 1.0e-04",
+      "ES test U": "5.6e-13 / 1.0e-04",
+      "ES test C": "1.6e-123 / 1.0e-04"
+    },
+    {
+      "Method": "EWMA normal (RiskMetrics)",
+      "Level": "99 %",
+      "Kupiec": "9.3e-14 / 8.6e-14",
+      "Independence": "0.049 / 0.114",
+      "Cond. coverage": "1.3e-13 / 1.0e-04",
+      "ES test U": "7.4e-36 / 1.0e-04",
+      "ES test C": "6.2e-10 / 0.002"
+    },
+    {
+      "Method": "Filtered historical (FHS)",
+      "Level": "99 %",
+      "Kupiec": "0.016 / 0.019",
+      "Independence": "2.9e-04 / 1.0e-04",
+      "Cond. coverage": "7.8e-05 / 2.0e-04",
+      "ES test U": "0.921 / 0.919",
+      "ES test C": "2.2e-06 / 0.007"
+    }
+  ],
+  "small_sample_raw": [
+    {
+      "method": "historical",
+      "level": 0.95,
+      "exceptions": 291,
+      "p_uc_asymptotic": 0.010591953272537317,
+      "p_uc_exact": 0.01145434908244213,
+      "p_ind_asymptotic": 2.280393755318614e-09,
+      "p_ind_permutation": 0.0001,
+      "p_cc_asymptotic": 6.632807160366475e-10,
+      "p_cc_monte_carlo": 0.0001,
+      "p_es_u_asymptotic": 0.012871507201082391,
+      "p_es_u_monte_carlo": 0.0137,
+      "p_es_c_asymptotic": 1.8976203742148053e-94,
+      "p_es_c_monte_carlo": 0.0001,
+      "count_ind": 0,
+      "count_cc": 0,
+      "count_es_u": 136,
+      "count_es_c": 0,
+      "ci_ind": [
+        0.0,
+        0.00036885679349518875
+      ],
+      "ci_cc": [
+        0.0,
+        0.00036885679349518875
+      ],
+      "ci_es_u": [
+        0.011423561425638901,
+        0.01606882561177229
+      ],
+      "ci_es_c": [
+        0.0,
+        0.00036885679349518875
+      ]
+    },
+    {
+      "method": "normal",
+      "level": 0.95,
+      "exceptions": 271,
+      "p_uc_asymptotic": 0.19165233515824634,
+      "p_uc_exact": 0.1947425596379111,
+      "p_ind_asymptotic": 3.3607503510744937e-09,
+      "p_ind_permutation": 0.0001,
+      "p_cc_asymptotic": 1.0860810738636001e-08,
+      "p_cc_monte_carlo": 0.0001,
+      "p_es_u_asymptotic": 1.435124639296967e-09,
+      "p_es_u_monte_carlo": 0.0001,
+      "p_es_c_asymptotic": 2.8610163503847353e-94,
+      "p_es_c_monte_carlo": 0.0001,
+      "count_ind": 0,
+      "count_cc": 0,
+      "count_es_u": 0,
+      "count_es_c": 0,
+      "ci_ind": [
+        0.0,
+        0.00036885679349518875
+      ],
+      "ci_cc": [
+        0.0,
+        0.00036885679349518875
+      ],
+      "ci_es_u": [
+        0.0,
+        0.00036885679349518875
+      ],
+      "ci_es_c": [
+        0.0,
+        0.00036885679349518875
+      ]
+    },
+    {
+      "method": "mc_t",
+      "level": 0.95,
+      "exceptions": 298,
+      "p_uc_asymptotic": 0.0028179159672727726,
+      "p_uc_exact": 0.0028469238750937396,
+      "p_ind_asymptotic": 1.0671443836064492e-08,
+      "p_ind_permutation": 0.0001,
+      "p_cc_asymptotic": 9.00239957047286e-10,
+      "p_cc_monte_carlo": 0.0001,
+      "p_es_u_asymptotic": 1.621824647010804e-07,
+      "p_es_u_monte_carlo": 0.0001,
+      "p_es_c_asymptotic": 2.0043285945765982e-100,
+      "p_es_c_monte_carlo": 0.0001,
+      "count_ind": 0,
+      "count_cc": 0,
+      "count_es_u": 0,
+      "count_es_c": 0,
+      "ci_ind": [
+        0.0,
+        0.00036885679349518875
+      ],
+      "ci_cc": [
+        0.0,
+        0.00036885679349518875
+      ],
+      "ci_es_u": [
+        0.0,
+        0.00036885679349518875
+      ],
+      "ci_es_c": [
+        0.0,
+        0.00036885679349518875
+      ]
+    },
+    {
+      "method": "ewma",
+      "level": 0.95,
+      "exceptions": 280,
+      "p_uc_asymptotic": 0.06123618613889724,
+      "p_uc_exact": 0.06466566769810267,
+      "p_ind_asymptotic": 0.38311257564046197,
+      "p_ind_permutation": 0.4118,
+      "p_cc_asymptotic": 0.11785070388331664,
+      "p_cc_monte_carlo": 0.1213,
+      "p_es_u_asymptotic": 2.5987613717546863e-07,
+      "p_es_u_monte_carlo": 0.0001,
+      "p_es_c_asymptotic": 8.877165046197854e-09,
+      "p_es_c_monte_carlo": 0.0001,
+      "count_ind": 4117,
+      "count_cc": 1212,
+      "count_es_u": 0,
+      "count_es_c": 0,
+      "ci_ind": [
+        0.4020716296561203,
+        0.42146215645908747
+      ],
+      "ci_cc": [
+        0.11487598088645713,
+        0.12776978236402345
+      ],
+      "ci_es_u": [
+        0.0,
+        0.00036885679349518875
+      ],
+      "ci_es_c": [
+        0.0,
+        0.00036885679349518875
+      ]
+    },
+    {
+      "method": "fhs",
+      "level": 0.95,
+      "exceptions": 263,
+      "p_uc_asymptotic": 0.4251587252085134,
+      "p_uc_exact": 0.4366528556525985,
+      "p_ind_asymptotic": 0.16013584562462407,
+      "p_ind_permutation": 0.2035,
+      "p_cc_asymptotic": 0.27060625600911625,
+      "p_cc_monte_carlo": 0.2852,
+      "p_es_u_asymptotic": 0.8772785442972963,
+      "p_es_u_monte_carlo": 0.8784,
+      "p_es_c_asymptotic": 8.673467137912255e-07,
+      "p_es_c_monte_carlo": 0.0002,
+      "count_ind": 2034,
+      "count_cc": 2851,
+      "count_es_u": 8783,
+      "count_es_c": 1,
+      "ci_ind": [
+        0.19556749999602224,
+        0.2114462940286372
+      ],
+      "ci_cc": [
+        0.27629291377234133,
+        0.2940894171991691
+      ],
+      "ci_es_u": [
+        0.8718212102689558,
+        0.8847331836168553
+      ],
+      "ci_es_c": [
+        2.532030796233785e-06,
+        0.0005570926944827762
+      ]
+    },
+    {
+      "method": "historical",
+      "level": 0.99,
+      "exceptions": 75,
+      "p_uc_asymptotic": 0.001001300101818659,
+      "p_uc_exact": 0.0010363104566950814,
+      "p_ind_asymptotic": 1.2685280593493651e-06,
+      "p_ind_permutation": 0.0001,
+      "p_cc_asymptotic": 3.5533464773205106e-08,
+      "p_cc_monte_carlo": 0.0001,
+      "p_es_u_asymptotic": 0.009233226849525948,
+      "p_es_u_monte_carlo": 0.0103,
+      "p_es_c_asymptotic": 3.060286028059514e-99,
+      "p_es_c_monte_carlo": 0.0001,
+      "count_ind": 0,
+      "count_cc": 0,
+      "count_es_u": 102,
+      "count_es_c": 0,
+      "ci_ind": [
+        0.0,
+        0.00036885679349518875
+      ],
+      "ci_cc": [
+        0.0,
+        0.00036885679349518875
+      ],
+      "ci_es_u": [
+        0.008325153229766409,
+        0.012369806466884417
+      ],
+      "ci_es_c": [
+        0.0,
+        0.00036885679349518875
+      ]
+    },
+    {
+      "method": "normal",
+      "level": 0.99,
+      "exceptions": 119,
+      "p_uc_asymptotic": 9.84616080774747e-17,
+      "p_uc_exact": 1.0450071254779212e-16,
+      "p_ind_asymptotic": 1.6823680563371767e-09,
+      "p_ind_permutation": 0.0001,
+      "p_cc_asymptotic": 1.336564175016662e-23,
+      "p_cc_monte_carlo": 0.0001,
+      "p_es_u_asymptotic": 2.920351510364777e-57,
+      "p_es_u_monte_carlo": 0.0001,
+      "p_es_c_asymptotic": 1.1753269608318547e-93,
+      "p_es_c_monte_carlo": 0.0001,
+      "count_ind": 0,
+      "count_cc": 0,
+      "count_es_u": 0,
+      "count_es_c": 0,
+      "ci_ind": [
+        0.0,
+        0.00036885679349518875
+      ],
+      "ci_cc": [
+        0.0,
+        0.00036885679349518875
+      ],
+      "ci_es_u": [
+        0.0,
+        0.00036885679349518875
+      ],
+      "ci_es_c": [
+        0.0,
+        0.00036885679349518875
+      ]
+    },
+    {
+      "method": "mc_t",
+      "level": 0.99,
+      "exceptions": 91,
+      "p_uc_asymptotic": 1.9025268798935434e-07,
+      "p_uc_exact": 2.6331359442138127e-07,
+      "p_ind_asymptotic": 5.589204785991977e-09,
+      "p_ind_permutation": 0.0001,
+      "p_cc_asymptotic": 5.348089357895157e-14,
+      "p_cc_monte_carlo": 0.0001,
+      "p_es_u_asymptotic": 5.582622279468512e-13,
+      "p_es_u_monte_carlo": 0.0001,
+      "p_es_c_asymptotic": 1.5813649153951147e-123,
+      "p_es_c_monte_carlo": 0.0001,
+      "count_ind": 0,
+      "count_cc": 0,
+      "count_es_u": 0,
+      "count_es_c": 0,
+      "ci_ind": [
+        0.0,
+        0.00036885679349518875
+      ],
+      "ci_cc": [
+        0.0,
+        0.00036885679349518875
+      ],
+      "ci_es_u": [
+        0.0,
+        0.00036885679349518875
+      ],
+      "ci_es_c": [
+        0.0,
+        0.00036885679349518875
+      ]
+    },
+    {
+      "method": "ewma",
+      "level": 0.99,
+      "exceptions": 111,
+      "p_uc_asymptotic": 9.324628744985754e-14,
+      "p_uc_exact": 8.630688556751606e-14,
+      "p_ind_asymptotic": 0.049482819128098404,
+      "p_ind_permutation": 0.1144,
+      "p_cc_asymptotic": 1.2707023453339993e-13,
+      "p_cc_monte_carlo": 0.0001,
+      "p_es_u_asymptotic": 7.357796795010383e-36,
+      "p_es_u_monte_carlo": 0.0001,
+      "p_es_c_asymptotic": 6.15239387398847e-10,
+      "p_es_c_monte_carlo": 0.0018,
+      "count_ind": 1143,
+      "count_cc": 0,
+      "count_es_u": 0,
+      "count_es_c": 17,
+      "ci_ind": [
+        0.10813770426689837,
+        0.1207107735051855
+      ],
+      "ci_cc": [
+        0.0,
+        0.00036885679349518875
+      ],
+      "ci_es_u": [
+        0.0,
+        0.00036885679349518875
+      ],
+      "ci_es_c": [
+        0.0009907138346107608,
+        0.0027207458493718915
+      ]
+    },
+    {
+      "method": "fhs",
+      "level": 0.99,
+      "exceptions": 68,
+      "p_uc_asymptotic": 0.01605885909307393,
+      "p_uc_exact": 0.019045500415369083,
+      "p_ind_asymptotic": 0.00029447423198865634,
+      "p_ind_permutation": 0.0001,
+      "p_cc_asymptotic": 7.834175490045032e-05,
+      "p_cc_monte_carlo": 0.0002,
+      "p_es_u_asymptotic": 0.9207133773017397,
+      "p_es_u_monte_carlo": 0.9191,
+      "p_es_c_asymptotic": 2.2362863158402674e-06,
+      "p_es_c_monte_carlo": 0.0071,
+      "count_ind": 0,
+      "count_cc": 1,
+      "count_es_u": 9190,
+      "count_es_c": 70,
+      "ci_ind": [
+        0.0,
+        0.00036885679349518875
+      ],
+      "ci_cc": [
+        2.532030796233785e-06,
+        0.0005570926944827762
+      ],
+      "ci_es_u": [
+        0.913573985796532,
+        0.9243642508599279
+      ],
+      "ci_es_c": [
+        0.005461336512326294,
+        0.008836798380119465
+      ]
+    }
+  ],
+  "power": [
+    {
+      "True rate": "1.0 %",
+      "Power, T = 250": "9.5 %",
+      "Exact rule, T = 250": "1.4 %",
+      "Power, T = 5,012": "4.6 %",
+      "Exact rule, T = 5,012": "4.6 %"
+    },
+    {
+      "True rate": "1.1 %",
+      "Power, T = 250": "8.5 %",
+      "Exact rule, T = 250": "2.2 %",
+      "Power, T = 5,012": "10.8 %",
+      "Exact rule, T = 5,012": "10.8 %"
+    },
+    {
+      "True rate": "1.2 %",
+      "Power, T = 250": "8.1 %",
+      "Exact rule, T = 250": "3.3 %",
+      "Power, T = 5,012": "28.2 %",
+      "Exact rule, T = 5,012": "28.2 %"
+    },
+    {
+      "True rate": "1.3 %",
+      "Power, T = 250": "8.5 %",
+      "Exact rule, T = 250": "4.7 %",
+      "Power, T = 5,012": "52.5 %",
+      "Exact rule, T = 5,012": "52.5 %"
+    },
+    {
+      "True rate": "1.4 %",
+      "Power, T = 250": "9.3 %",
+      "Exact rule, T = 250": "6.4 %",
+      "Power, T = 5,012": "74.9 %",
+      "Exact rule, T = 5,012": "74.9 %"
+    },
+    {
+      "True rate": "1.5 %",
+      "Power, T = 250": "10.8 %",
+      "Exact rule, T = 250": "8.5 %",
+      "Power, T = 5,012": "89.5 %",
+      "Exact rule, T = 5,012": "89.5 %"
+    },
+    {
+      "True rate": "1.6 %",
+      "Power, T = 250": "12.7 %",
+      "Exact rule, T = 250": "10.9 %",
+      "Power, T = 5,012": "96.5 %",
+      "Exact rule, T = 5,012": "96.5 %"
+    },
+    {
+      "True rate": "1.7 %",
+      "Power, T = 250": "15.0 %",
+      "Exact rule, T = 250": "13.7 %",
+      "Power, T = 5,012": "99.0 %",
+      "Exact rule, T = 5,012": "99.0 %"
+    },
+    {
+      "True rate": "1.8 %",
+      "Power, T = 250": "17.8 %",
+      "Exact rule, T = 250": "16.7 %",
+      "Power, T = 5,012": "99.8 %",
+      "Exact rule, T = 5,012": "99.8 %"
+    },
+    {
+      "True rate": "1.9 %",
+      "Power, T = 250": "20.9 %",
+      "Exact rule, T = 250": "20.1 %",
+      "Power, T = 5,012": "100.0 %",
+      "Exact rule, T = 5,012": "100.0 %"
+    },
+    {
+      "True rate": "2.0 %",
+      "Power, T = 250": "24.3 %",
+      "Exact rule, T = 250": "23.6 %",
+      "Power, T = 5,012": "100.0 %",
+      "Exact rule, T = 5,012": "100.0 %"
+    },
+    {
+      "True rate": "2.1 %",
+      "Power, T = 250": "27.9 %",
+      "Exact rule, T = 250": "27.4 %",
+      "Power, T = 5,012": "100.0 %",
+      "Exact rule, T = 5,012": "100.0 %"
+    },
+    {
+      "True rate": "2.2 %",
+      "Power, T = 250": "31.7 %",
+      "Exact rule, T = 250": "31.3 %",
+      "Power, T = 5,012": "100.0 %",
+      "Exact rule, T = 5,012": "100.0 %"
+    },
+    {
+      "True rate": "2.3 %",
+      "Power, T = 250": "35.6 %",
+      "Exact rule, T = 250": "35.3 %",
+      "Power, T = 5,012": "100.0 %",
+      "Exact rule, T = 5,012": "100.0 %"
+    },
+    {
+      "True rate": "2.4 %",
+      "Power, T = 250": "39.6 %",
+      "Exact rule, T = 250": "39.4 %",
+      "Power, T = 5,012": "100.0 %",
+      "Exact rule, T = 5,012": "100.0 %"
+    },
+    {
+      "True rate": "2.5 %",
+      "Power, T = 250": "43.6 %",
+      "Exact rule, T = 250": "43.4 %",
+      "Power, T = 5,012": "100.0 %",
+      "Exact rule, T = 5,012": "100.0 %"
+    }
+  ],
   "current_ext_raw": [
     {
       "method": "ewma",

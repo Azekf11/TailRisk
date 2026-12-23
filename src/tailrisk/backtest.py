@@ -326,6 +326,8 @@ def small_sample_table(
             ev = evaluated[(evaluated["method"] == method) & (evaluated["level"] == alpha)].iloc[0]
             hits = exceptions(forecasts, method, alpha).to_numpy()
             u0, c0 = es_discrete if method in ("historical", "fhs") else es_continuous
+            p_perm = independence_permutation_p(hits, draws, config.SEED_PERMUTATION)
+            k_ind = round(p_perm * (draws + 1)) - 1
             k_cc = mc_count(cc0, float(ev["lr_cc"]))
             k_u = mc_count(np.abs(u0), abs(float(ev["es_u"])))
             k_c = mc_count(c0, float(ev["es_c"]))
@@ -337,18 +339,18 @@ def small_sample_table(
                     "p_uc_asymptotic": float(ev["p_uc"]),
                     "p_uc_exact": kupiec_exact_p(int(ev["exceptions"]), n, alpha),
                     "p_ind_asymptotic": float(ev["p_ind"]),
-                    "p_ind_permutation": independence_permutation_p(
-                        hits, draws, config.SEED_PERMUTATION
-                    ),
+                    "p_ind_permutation": p_perm,
                     "p_cc_asymptotic": float(ev["p_cc"]),
                     "p_cc_monte_carlo": mc_p_value(cc0, float(ev["lr_cc"])),
                     "p_es_u_asymptotic": float(ev["es_p_u"]),
                     "p_es_u_monte_carlo": mc_p_value(np.abs(u0), abs(float(ev["es_u"]))),
                     "p_es_c_asymptotic": float(ev["es_p_c"]),
                     "p_es_c_monte_carlo": mc_p_value(c0, float(ev["es_c"])),
+                    "count_ind": k_ind,
                     "count_cc": k_cc,
                     "count_es_u": k_u,
                     "count_es_c": k_c,
+                    "ci_ind": _cp(k_ind, draws),
                     "ci_cc": _cp(k_cc, draws),
                     "ci_es_u": _cp(k_u, draws),
                     "ci_es_c": _cp(k_c, draws),

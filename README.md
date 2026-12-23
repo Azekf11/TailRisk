@@ -157,6 +157,65 @@ Basel zones of the 99 % VaR over every window of 250 consecutive forecasts (4,76
 | Filtered historical (FHS) | 71.6 % | 28.4 % | 0.0 % | 8 |
 <!-- traffic:end -->
 
+## How reliable are the p-values?
+
+The p-values above come from large-sample approximations. A third step, declared in
+[docs/METHOD.md](docs/METHOD.md) section 10 before being run, recomputes them without those
+approximations: exact binomial for Kupiec, 9,999 shuffles of the exception days for
+independence, 9,999 simulated series for the other tests. It also computes the power of Kupiec.
+
+- Out of 50 decisions at 5 %, one is not robust: the EWMA independence test at 99 % has p = 0.049
+  with the chi-squared approximation but p = 0.114 by permutation. It stays rejected under the
+  rule fixed in advance, which uses the asymptotic p-values. The rejections of the three static
+  methods all hold.
+- The chi-squared approximation of the conditional ES test is anti-conservative: its p-values
+  are about 3,200 times (FHS, 99 %) to 2.9 million times (EWMA, 99 %) too small, although the
+  simulated p-values remain below 0.05.
+- The predictions written before the run were wrong in two places: the asymptotic p-value fell
+  outside the simulated interval in 7 of 40 comparisons, and the original 17 December prediction
+  of agreement within a factor of two failed for the conditional ES test.
+- Power: with one year of data (250 days), Kupiec catches a 99 % VaR that is really breached 2 %
+  of the time in only 24 % of cases; over the 5,012 days of this backtest it does so 99.99 % of
+  the time. Over
+  250 days the usual chi-squared rule also rejects a correct model 9.5 % of the time instead of
+  5 %, mostly because a year without any exception already counts as a rejection.
+
+![Power of the Kupiec test](results/figures/8_kupiec_power.png)
+
+<details>
+<summary>All p-values: asymptotic / small-sample</summary>
+
+<!-- smallsample:start -->
+Section 10 of docs/METHOD.md, declared before being run. Each cell: asymptotic / small-sample p-value (Kupiec exact binomial; independence 9,999 shuffles; others 9,999 Monte Carlo series; smallest reportable 0.0001). Decisions stay on the asymptotic values.
+
+| Method | Level | Kupiec | Independence | Cond. coverage | ES test U | ES test C |
+|---|---|---|---|---|---|---|
+| Historical | 95 % | 0.011 / 0.011 | 2.3e-09 / 1.0e-04 | 6.6e-10 / 1.0e-04 | 0.013 / 0.014 | 1.9e-94 / 1.0e-04 |
+| Parametric (normal) | 95 % | 0.192 / 0.195 | 3.4e-09 / 1.0e-04 | 1.1e-08 / 1.0e-04 | 1.4e-09 / 1.0e-04 | 2.9e-94 / 1.0e-04 |
+| Monte Carlo (Student t, 5 df) | 95 % | 0.003 / 0.003 | 1.1e-08 / 1.0e-04 | 9.0e-10 / 1.0e-04 | 1.6e-07 / 1.0e-04 | 2.0e-100 / 1.0e-04 |
+| EWMA normal (RiskMetrics) | 95 % | 0.061 / 0.065 | 0.383 / 0.412 | 0.118 / 0.121 | 2.6e-07 / 1.0e-04 | 8.9e-09 / 1.0e-04 |
+| Filtered historical (FHS) | 95 % | 0.425 / 0.437 | 0.160 / 0.203 | 0.271 / 0.285 | 0.877 / 0.878 | 8.7e-07 / 2.0e-04 |
+| Historical | 99 % | 0.001 / 0.001 | 1.3e-06 / 1.0e-04 | 3.6e-08 / 1.0e-04 | 0.009 / 0.010 | 3.1e-99 / 1.0e-04 |
+| Parametric (normal) | 99 % | 9.8e-17 / 1.0e-16 | 1.7e-09 / 1.0e-04 | 1.3e-23 / 1.0e-04 | 2.9e-57 / 1.0e-04 | 1.2e-93 / 1.0e-04 |
+| Monte Carlo (Student t, 5 df) | 99 % | 1.9e-07 / 2.6e-07 | 5.6e-09 / 1.0e-04 | 5.3e-14 / 1.0e-04 | 5.6e-13 / 1.0e-04 | 1.6e-123 / 1.0e-04 |
+| EWMA normal (RiskMetrics) | 99 % | 9.3e-14 / 8.6e-14 | 0.049 / 0.114 | 1.3e-13 / 1.0e-04 | 7.4e-36 / 1.0e-04 | 6.2e-10 / 0.002 |
+| Filtered historical (FHS) | 99 % | 0.016 / 0.019 | 2.9e-04 / 1.0e-04 | 7.8e-05 / 2.0e-04 | 0.921 / 0.919 | 2.2e-06 / 0.007 |
+<!-- smallsample:end -->
+
+</details>
+
+<!-- power:start -->
+Probability that Kupiec (asymptotic rule, 5 %) rejects a 99 % VaR whose true exception rate is the one shown; exact binomial calculation.
+
+| True rate | Power, T = 250 | Exact rule, T = 250 | Power, T = 5,012 | Exact rule, T = 5,012 |
+|---|---|---|---|---|
+| 1.0 % | 9.5 % | 1.4 % | 4.6 % | 4.6 % |
+| 1.2 % | 8.1 % | 3.3 % | 28.2 % | 28.2 % |
+| 1.5 % | 10.8 % | 8.5 % | 89.5 % | 89.5 % |
+| 2.0 % | 24.3 % | 23.6 % | 100.0 % | 100.0 % |
+| 2.5 % | 43.6 % | 43.4 % | 100.0 % | 100.0 % |
+<!-- power:end -->
+
 <details>
 <summary>Current risk of the volatility-scaled methods</summary>
 
@@ -236,7 +295,7 @@ python -m tailrisk.data check          # dates, columns, missing values
 python -m tailrisk.run                 # every table and figure, 2 to 5 minutes, no download
 
 python -m tailrisk.run --demo          # same pipeline on SYNTHETIC prices, into results-demo/
-ruff check . && ruff format --check . && mypy && pytest
+ruff check . && ruff format --check . && mypy && pytest --cov=tailrisk
 ```
 
 `python -m tailrisk.run` stops if the local cache does not match
@@ -268,6 +327,7 @@ tests/          unit tests: analytic VaR/ES, hand-computed cases, no look-ahead,
 data/           manifest.json and data notes (prices cached locally, not committed)
 results/        generated tables and figures
 docs/           METHOD.md (method fixed before the backtest), RAPPORT.md (short report, French)
+CHANGELOG.md    what each step added, with the commits that declared it before it was run
 web/            static demo
 ```
 

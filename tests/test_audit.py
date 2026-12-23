@@ -78,6 +78,8 @@ def test_document_tables_match_generated_summary(doc: str) -> None:
         "extension",
         "traffic",
         "currentext",
+        "smallsample",
+        "power",
     }
     for key, block in blocks.items():
         assert block.strip(), f"{doc}: block {key} is empty"
@@ -113,7 +115,7 @@ def test_local_links_and_figures_exist() -> None:
         targets.append(("web/index.html", (ROOT / "web" / src).resolve()))
     missing = [f"{doc} -> {t}" for doc, t in targets if not t.exists()]
     assert not missing, missing
-    assert len(list((ROOT / "results" / "figures").glob("*.png"))) == 7
+    assert len(list((ROOT / "results" / "figures").glob("*.png"))) == 8
 
 
 def test_demo_run_never_touches_market_outputs(
@@ -137,3 +139,25 @@ def test_demo_run_never_touches_market_outputs(
     summary = (tmp_path / "demo" / "summary.md").read_text(encoding="utf-8")
     assert summary.startswith("# Results on SYNTHETIC data")
     assert [hashlib.sha256(p.read_bytes()).hexdigest() for p in watched] == before
+
+
+def test_third_step_prose_matches_the_csv_files() -> None:
+    """The numbers written in the README for section 10 come from the generated CSV files."""
+    small = pd.read_csv(ROOT / "results" / "small_sample_pvalues.csv")
+    power = pd.read_csv(ROOT / "results" / "kupiec_power_99.csv").set_index("true_rate")
+    pairs = [
+        ("p_uc_asymptotic", "p_uc_exact"),
+        ("p_ind_asymptotic", "p_ind_permutation"),
+        ("p_cc_asymptotic", "p_cc_monte_carlo"),
+        ("p_es_u_asymptotic", "p_es_u_monte_carlo"),
+        ("p_es_c_asymptotic", "p_es_c_monte_carlo"),
+    ]
+    flips = sum(int(((small[a] < 0.05) != (small[b] < 0.05)).sum()) for a, b in pairs)
+    assert flips == 1
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    assert "Out of 50 decisions at 5 %, one is not robust" in readme
+    assert f"{power.loc[0.02, 'power_T250'] * 100:.0f} % of cases" in readme
+    assert f"{power.loc[0.01, 'power_T250'] * 100:.1f} % of the time" in readme
+    assert f"{power.loc[0.02, 'power_T5012'] * 100:.2f} %" in readme
+    ratio = small["p_uc_exact"] / small["p_uc_asymptotic"]
+    assert ratio.min() > 0.5 and ratio.max() < 2.0

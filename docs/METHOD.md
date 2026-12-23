@@ -410,3 +410,35 @@ power rule (3.8415) with the exact rule next to it, testable predictions, the ex
 for the historical and FHS PIT, the exchangeability note and tie rule for the permutation test,
 the random-number and reuse details, the tolerance of the exact Kupiec p-value, and the
 exclusion of W = 250.
+
+### 10.5 Outcome against the predictions (written after running, 2026-12-23)
+
+Nothing in sections 10.1 to 10.4 was changed after the run. One caveat on timing: section 10
+was first committed on 2026-12-17 (commit 86477a9, before anything was computed); the tightened
+version of 10.1 to 10.4 was written before the run on 2026-12-23 but committed in the same second
+as the code (44f3cec, 7cc6fa6), so Git does not prove that it predates the run. The original
+prediction of 86477a9 is therefore checked too:
+
+- Original prediction (86477a9): small-sample and asymptotic p-values within a factor of about
+  two wherever the asymptotic p-value is below 0.001: **wrong**. For the conditional ES test at
+  99 %, the factor is about 3,200 for FHS and 2.9 million for EWMA.
+- Kupiec exact within a factor of two of the asymptotic p-value: **right** for all ten pairs
+  (ratio 0.93 to 1.38).
+- Asymptotic p-value inside the 95 % interval of the simulated one: **wrong** in 7 of 40 cases.
+  Independence (EWMA and FHS at 95 %, EWMA at 99 %) and conditional coverage (FHS at 95 %): the
+  asymptotic p-value is somewhat smaller than the permutation or Monte Carlo one. The
+  conditional ES test C (EWMA at 99 %, FHS at both levels): the chi-squared p-value is far too
+  small, by about 3,200 times (FHS, 99 %) to 2.9 million times (EWMA, 99 %); for FHS at 95 %,
+  with a single simulated exceedance, only "at least 3 times" is supported. H is mostly zeros
+  and its sample autocorrelations have heavy tails.
+- No decision changes: **wrong** in 1 of 50 cases. EWMA independence at 99 % has p = 0.049
+  (asymptotic) but p = 0.114 by permutation. Under the rule declared in section 10 it stays
+  rejected (decisions use the asymptotic p-values), but this rejection is not robust; the
+  permutation null is also stricter (exchangeability). Every other decision, including every
+  rejection of the three static methods, stays.
+- Power: **right**. Against a true rate of 2 %, Kupiec rejects with probability 24.3 % over 250
+  days and 99.99 % over 5,012 days. Not predicted: over 250 days the asymptotic rule rejects a
+  correct 99 % VaR 9.5 % of the time (above the nominal 5 %), mostly because zero exceptions in
+  250 days already rejects (85 % of that 9.5 % comes from x = 0); the exact rule keeps the size
+  at 1.4 %. The exact rule rejects when the exact p-value is <= 0.05, as declared; the other
+  decisions use p < 0.05. The difference matters only for a p-value of exactly 0.05.

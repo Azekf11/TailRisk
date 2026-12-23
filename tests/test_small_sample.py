@@ -118,3 +118,37 @@ def test_rejection_regions_and_exact_power() -> None:
     assert kupiec_power_upper_share(0.02, 5012, 0.99) == pytest.approx(1.0, abs=1e-6)
     with pytest.raises(ValueError):
         kupiec_rejection_region(250, 0.99, rule="other")
+
+
+def test_small_sample_table_wiring() -> None:
+    import pandas as pd
+
+    from tailrisk import data
+    from tailrisk.backtest import (
+        Settings,
+        evaluate,
+        power_table,
+        rolling_forecasts,
+        small_sample_table,
+    )
+    from tailrisk.synthetic import SYNTHETIC_TICKERS, synthetic_prices
+
+    returns = data.simple_returns(synthetic_prices(n_days=400))
+    weights = pd.Series([0.4, 0.2, 0.3, 0.1], index=list(SYNTHETIC_TICKERS))
+    fc = rolling_forecasts(returns, weights, Settings(window=60, n_sims=500, ewma_init=60))
+    methods = ("historical", "normal", "ewma")
+    ev = evaluate(fc, methods, (0.95,))
+    table = small_sample_table(fc, ev, methods, (0.95,), draws=199)
+    assert len(table) == 3
+    row = table.set_index("method").loc["normal"]
+    assert row["p_uc_asymptotic"] == ev.set_index("method").loc["normal", "p_uc"]
+    for col in (
+        "p_ind_permutation",
+        "p_cc_monte_carlo",
+        "p_es_u_monte_carlo",
+        "p_es_c_monte_carlo",
+    ):
+        assert (table[col] >= 1 / 200).all() and (table[col] <= 1).all()
+    assert (table["count_ind"] == (table["p_ind_permutation"] * 200).round() - 1).all()
+    power = power_table(rates=(0.01, 0.02), sizes=(250,))
+    assert power["power_T250"].tolist() == pytest.approx([0.0948, 0.2427], abs=5e-4)

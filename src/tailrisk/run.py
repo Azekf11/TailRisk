@@ -138,8 +138,11 @@ def traffic_table(table: pd.DataFrame) -> pd.DataFrame:
 
 
 def small_sample_md(table: pd.DataFrame) -> pd.DataFrame:
+    def short(p: float) -> str:
+        return f"{p:.1e}" if p < 0.001 else f"{p:.3f}"
+
     def two(a: float, b: float) -> str:
-        return f"{pval(a).removeprefix('p ')} / {pval(b).removeprefix('p ')}"
+        return f"{short(a)} / {short(b)}"
 
     return pd.DataFrame(
         {
@@ -412,7 +415,11 @@ def run(demo: bool = False, allow_changed: bool = False) -> dict[str, Any]:
         methods=config.EXT_METHODS,
         title="Extension: volatility-scaled VaR 99 % and realised losses (gains not shown)",
     )
-    plots.kupiec_power(power, fig_dir / "8_kupiec_power.png", note.split(" Fixed weights")[0])
+    plots.kupiec_power(
+        power,
+        fig_dir / "8_kupiec_power.png",
+        "Exact binomial calculation, no market data. TailRisk.",
+    )
 
     payload: dict[str, Any] = {
         "synthetic": demo,

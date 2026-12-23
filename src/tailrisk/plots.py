@@ -302,17 +302,19 @@ def kupiec_power(power: pd.DataFrame, path: Path, note: str) -> None:
         )
     ax.axhline(5, color=INK_2, lw=1, ls="--")
     ax.annotate(
-        "5 % (rejecting a correct model)",
-        (x.iloc[0], 5),
-        xytext=(2, 4),
+        "5 %: nominal error rate on a correct model",
+        (x.iloc[-1], 5),
+        xytext=(0, 4),
         textcoords="offset points",
         fontsize=8,
         color=INK_2,
+        ha="right",
     )
     ax.set_xlabel("True exception rate of the VaR model, % (the model promises 1 %)")
     ax.set_ylabel("Probability that Kupiec rejects, %")
     ax.set_ylim(0, 102)
     ax.margins(x=0.02)
-    ax.set_xlim(right=x.iloc[-1] + 0.45)
+    ax.set_xlim(x.iloc[0] - 0.03, x.iloc[-1] + 0.42)
+    ax.set_xticks([1.0, 1.25, 1.5, 1.75, 2.0, 2.25, 2.5])
     ax.set_title("How often the Kupiec test catches a wrong 99 % VaR")
     _save(fig, path, note)

@@ -19,6 +19,7 @@
         <a href="#results">Results</a>
         <a href="#backtest">Backtest</a>
         <a href="#extension">Second step</a>
+        <a href="#pvalues">Third step</a>
         <a href="#method">Method</a>
         <a class="ghost" href="https://github.com/Azekf11/TailRisk">Code ↗</a>
       </div>
@@ -126,6 +127,26 @@
           <div class="table-wrap"><table id="extension-table"></table></div>
         </details>
       </div>
+    </section>
+
+    <section class="wrap section" id="pvalues" aria-labelledby="h-pv">
+      <p class="section-kicker">Third step</p>
+      <h2 id="h-pv">How much can the tests be trusted?</h2>
+      <p class="section-intro">
+        The p-values above use large-sample approximations. They were recomputed without them
+        (exact binomial, 9,999 shuffles of the exception days, 9,999 simulated series), and the
+        power of the Kupiec test was computed exactly. Declared before being run, like the
+        second step.
+      </p>
+      <figure class="figure-main">
+        <img src="../results/figures/8_kupiec_power.png" alt="Power curves of the Kupiec test for a 99 percent VaR: with 250 days the test rarely catches a model breached 2 percent of the time; with 5,012 days it does so 99.99 percent of the time." loading="lazy">
+      </figure>
+      <div class="table-card" style="margin-top:20px"><div class="table-wrap"><table id="power"></table></div></div>
+      <details class="more">
+        <summary>All p-values: asymptotic / small-sample</summary>
+        <p>One decision out of 50 is not robust: EWMA independence at 99 % (0.049 asymptotic, 0.114 by permutation); it stays rejected under the rule fixed in advance. The conditional ES test's chi-squared p-values are far too small; its simulated ones stay below 0.05.</p>
+        <div class="table-wrap"><table id="small-sample"></table></div>
+      </details>
     </section>
 
     <section class="band" aria-labelledby="h-now">
