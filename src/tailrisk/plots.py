@@ -280,3 +280,41 @@ def exceptions_heatmap(
     ax.set_title("VaR 99 % exceptions per year (about 2.5 expected in a full year)", fontsize=11)
     fig.tight_layout()
     _save(fig, path, note + " Partial years show their number of forecast days.")
+
+
+def kupiec_power(power: pd.DataFrame, path: Path, note: str) -> None:
+    """Probability that Kupiec rejects a 99 % VaR at 5 %, by true exception rate and sample size."""
+    fig, ax = plt.subplots(figsize=(9, 4.6))
+    x = power["true_rate"] * 100
+    cols = [c for c in power.columns if c.startswith("power_T")]  # asymptotic rule
+    for color, col in zip((SERIES[1], SERIES[0]), cols, strict=False):
+        t = int(col.removeprefix("power_T"))
+        label = f"T = {t:,} days" + (" (one year)" if t == 250 else " (this backtest)")
+        ax.plot(x, power[col] * 100, color=color, lw=2, marker="o", ms=4)
+        ax.annotate(
+            label,
+            (x.iloc[-1], power[col].iloc[-1] * 100),
+            xytext=(6, 0),
+            textcoords="offset points",
+            fontsize=8.5,
+            color=INK,
+            va="center",
+        )
+    ax.axhline(5, color=INK_2, lw=1, ls="--")
+    ax.annotate(
+        "5 %: nominal error rate on a correct model",
+        (x.iloc[-1], 5),
+        xytext=(0, 4),
+        textcoords="offset points",
+        fontsize=8,
+        color=INK_2,
+        ha="right",
+    )
+    ax.set_xlabel("True exception rate of the VaR model, % (the model promises 1 %)")
+    ax.set_ylabel("Probability that Kupiec rejects, %")
+    ax.set_ylim(0, 102)
+    ax.margins(x=0.02)
+    ax.set_xlim(x.iloc[0] - 0.03, x.iloc[-1] + 0.42)
+    ax.set_xticks([1.0, 1.25, 1.5, 1.75, 2.0, 2.25, 2.5])
+    ax.set_title("How often the Kupiec test catches a wrong 99 % VaR")
+    _save(fig, path, note)

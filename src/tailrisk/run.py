@@ -25,7 +25,9 @@ from tailrisk.backtest import (
     exceptions_by_year,
     level_tag,
     portfolio_losses,
+    power_table,
     rolling_forecasts,
+    small_sample_table,
     traffic_light,
 )
 from tailrisk.synthetic import synthetic_prices
@@ -133,6 +135,55 @@ def traffic_table(table: pd.DataFrame) -> pd.DataFrame:
             "Most exceptions in 250 days": table["max_exceptions"],
         }
     )
+
+
+def small_sample_md(table: pd.DataFrame) -> pd.DataFrame:
+    def short(p: float) -> str:
+        return f"{p:.1e}" if p < 0.001 else f"{p:.3f}"
+
+    def two(a: float, b: float) -> str:
+        return f"{short(a)} / {short(b)}"
+
+    return pd.DataFrame(
+        {
+            "Method": table["method"].map(config.METHOD_LABELS),
+            "Level": table["level"].map(lambda a: f"{level_tag(a)} %"),
+            "Kupiec": [
+                two(a, b)
+                for a, b in zip(table["p_uc_asymptotic"], table["p_uc_exact"], strict=True)
+            ],
+            "Independence": [
+                two(a, b)
+                for a, b in zip(table["p_ind_asymptotic"], table["p_ind_permutation"], strict=True)
+            ],
+            "Cond. coverage": [
+                two(a, b)
+                for a, b in zip(table["p_cc_asymptotic"], table["p_cc_monte_carlo"], strict=True)
+            ],
+            "ES test U": [
+                two(a, b)
+                for a, b in zip(
+                    table["p_es_u_asymptotic"], table["p_es_u_monte_carlo"], strict=True
+                )
+            ],
+            "ES test C": [
+                two(a, b)
+                for a, b in zip(
+                    table["p_es_c_asymptotic"], table["p_es_c_monte_carlo"], strict=True
+                )
+            ],
+        }
+    )
+
+
+def power_md(table: pd.DataFrame) -> pd.DataFrame:
+    out = pd.DataFrame({"True rate": table["true_rate"].map(lambda q: pct(q, 1))})
+    for col in table.columns:
+        if col.startswith("power_T"):
+            t = int(col.removeprefix("power_T"))
+            out[f"Power, T = {t:,}"] = table[col].map(lambda v: pct(v, 1))
+            out[f"Exact rule, T = {t:,}"] = table[f"power_exact_T{t}"].map(lambda v: pct(v, 1))
+    return out
 
 
 def raw_backtest(table: pd.DataFrame) -> list[dict[str, Any]]:
@@ -249,6 +300,12 @@ def run(demo: bool = False, allow_changed: bool = False) -> dict[str, Any]:
     years = exceptions_by_year(fc_main, config.ALL_METHODS, 0.99)
     years.to_csv(out_dir / "exceptions_by_year_99.csv")
     cur_ext = current_table(cur, config.LEVELS, config.EXT_METHODS)
+    # Small-sample p-values and power (docs/METHOD.md section 10).
+    print("Small-sample p-values ...", flush=True)
+    small = small_sample_table(fc_main, eval_ext, config.ALL_METHODS, config.LEVELS)
+    small.to_csv(out_dir / "small_sample_pvalues.csv", index=False, float_format="%.6g")
+    power = power_table()
+    power.to_csv(out_dir / "kupiec_power_99.csv", index=False, float_format="%.6g")
     if not demo:
         config.CACHE_DIR.mkdir(parents=True, exist_ok=True)
         fc_main.to_csv(config.CACHE_DIR / "forecasts_w500.csv", float_format="%.8g")
@@ -304,6 +361,17 @@ def run(demo: bool = False, allow_changed: bool = False) -> dict[str, Any]:
         f"({int(tl['days'].iloc[0]):,} overlapping windows, descriptive only).\n\n"
         + md_table(traffic_table(tl))
     )
+    blocks["smallsample"] = (
+        "Section 10 of docs/METHOD.md, declared before being run. Each cell: asymptotic / "
+        f"small-sample p-value (Kupiec exact binomial; independence {config.SMALL_SAMPLE_DRAWS:,} "
+        f"shuffles; others {config.SMALL_SAMPLE_DRAWS:,} Monte Carlo series; smallest reportable "
+        "0.0001). Decisions stay on the asymptotic values.\n\n" + md_table(small_sample_md(small))
+    )
+    sel = power[power["true_rate"].isin([0.01, 0.012, 0.015, 0.02, 0.025])]
+    blocks["power"] = (
+        "Probability that Kupiec (asymptotic rule, 5 %) rejects a 99 % VaR whose true exception "
+        "rate is the one shown; exact binomial calculation.\n\n" + md_table(power_md(sel))
+    )
     blocks["currentext"] = (
         f"Volatility-scaled methods, day after {returns.index[-1]:%Y-%m-%d}.\n\n"
         + md_table(cur_ext)
@@ -322,6 +390,8 @@ def run(demo: bool = False, allow_changed: bool = False) -> dict[str, Any]:
         "extension": "Extensions: volatility-scaled methods and ES test",
         "traffic": "Extensions: Basel traffic light",
         "currentext": "Extensions: current risk",
+        "smallsample": "Small-sample p-values",
+        "power": "Power of the Kupiec test",
     }
     for key, text in blocks.items():
         summary += f"## {titles[key]}\n\n{text}\n\n"
@@ -344,6 +414,11 @@ def run(demo: bool = False, allow_changed: bool = False) -> dict[str, Any]:
         note,
         methods=config.EXT_METHODS,
         title="Extension: volatility-scaled VaR 99 % and realised losses (gains not shown)",
+    )
+    plots.kupiec_power(
+        power,
+        fig_dir / "8_kupiec_power.png",
+        "Exact binomial calculation, no market data. TailRisk.",
     )
 
     payload: dict[str, Any] = {
@@ -388,6 +463,9 @@ def run(demo: bool = False, allow_changed: bool = False) -> dict[str, Any]:
         "extension_raw": raw_backtest(eval_ext),
         "traffic_light": traffic_table(tl).to_dict("records"),
         "traffic_light_raw": tl.to_dict("records"),
+        "small_sample": small_sample_md(small).to_dict("records"),
+        "small_sample_raw": small.to_dict("records"),
+        "power": power_md(power).to_dict("records"),
         "current_ext_raw": [
             {
                 "method": m,

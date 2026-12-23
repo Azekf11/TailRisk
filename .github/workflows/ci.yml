@@ -29,6 +29,6 @@ jobs:
       - name: Types
         run: mypy
       - name: Tests
-        run: pytest
+        run: pytest --cov=tailrisk --cov-report=term-missing
       - name: Demo run on synthetic data
         run: python -m tailrisk.run --demo
