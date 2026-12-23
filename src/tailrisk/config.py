@@ -53,3 +53,12 @@ EWMA_LAMBDA = 0.94  # RiskMetrics daily value, fixed
 EWMA_INIT = 500  # sigma^2(0) = sample variance of the first 500 portfolio returns
 ES_TEST_LAGS = 5  # conditional Du-Escanciano test
 TRAFFIC_WINDOW = 250  # Basel traffic light: exceptions in the last 250 forecasts (99 % VaR)
+
+# Small-sample p-values and power, declared in docs/METHOD.md section 10 before running.
+SMALL_SAMPLE_DRAWS = 9_999
+SEED_PERMUTATION = 20261217
+SEED_CC = 20261218
+SEED_ES = 20261219
+SEED_ES_DISCRETE = 20261220  # mid-rank null for the historical and FHS PIT
+POWER_RATES: tuple[float, ...] = tuple(round(0.010 + 0.001 * k, 3) for k in range(16))
+POWER_SAMPLE_SIZES: tuple[int, ...] = (250, 5012)

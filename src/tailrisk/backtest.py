@@ -27,12 +27,21 @@ from tailrisk.risk import (
 )
 from tailrisk.stats import (
     Coverage,
+    cc_null,
     clopper_pearson,
     coverage,
     du_escanciano,
+    es_null,
+    independence_permutation_p,
+    kupiec_exact_p,
+    kupiec_power,
+    kupiec_power_upper_share,
+    mc_count,
+    mc_p_value,
     traffic_light_counts,
     traffic_light_shares,
 )
+from tailrisk.stats import clopper_pearson as _cp
 
 
 @dataclass(frozen=True)
@@ -288,3 +297,75 @@ def exceptions_by_year(
     table["forecast_days"] = pd.Series(1, index=forecasts.index).groupby(years).sum()
     table.index.name = "year"
     return table.astype(int)
+
+
+def small_sample_table(
+    forecasts: pd.DataFrame,
+    evaluated: pd.DataFrame,
+    methods: Sequence[str],
+    levels: Sequence[float],
+    draws: int = config.SMALL_SAMPLE_DRAWS,
+) -> pd.DataFrame:
+    """Asymptotic p-values next to exact / permutation / Monte Carlo ones (METHOD.md 10.1).
+
+    The same simulated null series are used for every method at a given level."""
+    n = len(forecasts)
+    rows = []
+    for alpha in levels:
+        cc0 = cc_null(n, alpha, draws, config.SEED_CC)
+        es_continuous = es_null(n, alpha, draws, config.SEED_ES, config.ES_TEST_LAGS)
+        es_discrete = es_null(
+            n,
+            alpha,
+            draws,
+            config.SEED_ES_DISCRETE,
+            config.ES_TEST_LAGS,
+            discrete_window=config.WINDOW,
+        )
+        for method in methods:
+            ev = evaluated[(evaluated["method"] == method) & (evaluated["level"] == alpha)].iloc[0]
+            hits = exceptions(forecasts, method, alpha).to_numpy()
+            u0, c0 = es_discrete if method in ("historical", "fhs") else es_continuous
+            k_cc = mc_count(cc0, float(ev["lr_cc"]))
+            k_u = mc_count(np.abs(u0), abs(float(ev["es_u"])))
+            k_c = mc_count(c0, float(ev["es_c"]))
+            rows.append(
+                {
+                    "method": method,
+                    "level": alpha,
+                    "exceptions": int(ev["exceptions"]),
+                    "p_uc_asymptotic": float(ev["p_uc"]),
+                    "p_uc_exact": kupiec_exact_p(int(ev["exceptions"]), n, alpha),
+                    "p_ind_asymptotic": float(ev["p_ind"]),
+                    "p_ind_permutation": independence_permutation_p(
+                        hits, draws, config.SEED_PERMUTATION
+                    ),
+                    "p_cc_asymptotic": float(ev["p_cc"]),
+                    "p_cc_monte_carlo": mc_p_value(cc0, float(ev["lr_cc"])),
+                    "p_es_u_asymptotic": float(ev["es_p_u"]),
+                    "p_es_u_monte_carlo": mc_p_value(np.abs(u0), abs(float(ev["es_u"]))),
+                    "p_es_c_asymptotic": float(ev["es_p_c"]),
+                    "p_es_c_monte_carlo": mc_p_value(c0, float(ev["es_c"])),
+                    "count_cc": k_cc,
+                    "count_es_u": k_u,
+                    "count_es_c": k_c,
+                    "ci_cc": _cp(k_cc, draws),
+                    "ci_es_u": _cp(k_u, draws),
+                    "ci_es_c": _cp(k_c, draws),
+                }
+            )
+    return pd.DataFrame(rows)
+
+
+def power_table(
+    rates: Sequence[float] = config.POWER_RATES,
+    sizes: Sequence[int] = config.POWER_SAMPLE_SIZES,
+    alpha: float = 0.99,
+) -> pd.DataFrame:
+    """Probability that Kupiec (asymptotic rule, 5 %) rejects a 99 % VaR (METHOD.md 10.2)."""
+    table: dict[str, list[float]] = {"true_rate": list(rates)}
+    for t in sizes:
+        table[f"power_T{t}"] = [kupiec_power(q, t, alpha) for q in rates]
+        table[f"power_exact_T{t}"] = [kupiec_power(q, t, alpha, rule="exact") for q in rates]
+        table[f"upper_share_T{t}"] = [kupiec_power_upper_share(q, t, alpha) for q in rates]
+    return pd.DataFrame(table)
